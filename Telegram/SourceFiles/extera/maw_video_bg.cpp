@@ -85,7 +85,7 @@ namespace Maw::VideoBg {
 namespace {
 
 constexpr auto kMaxVideoDecodeDim = 1280;
-constexpr auto kMaxImageDecodeDim = 2560;
+constexpr auto kMaxImageDecodeDim = 1920;
 constexpr auto kThumbW = 320;
 constexpr auto kThumbH = 200;
 constexpr auto kFitCover = 0;
@@ -94,9 +94,9 @@ constexpr auto kFitStretch = 2;
 constexpr auto kTargetStaleFrames = uint64_t(90);
 constexpr auto kSlotKeepAlive = crl::time(2000);
 constexpr auto kVideoIdleTimeout = crl::time(7000);
-constexpr auto kMaxConcurrentVideoSlots = size_t(3);
-constexpr auto kMaxImageCacheEntries = size_t(8);
-constexpr auto kMaxProcessedImageEntries = size_t(16);
+constexpr auto kMaxConcurrentVideoSlots = size_t(2);
+constexpr auto kMaxImageCacheEntries = size_t(4);
+constexpr auto kMaxProcessedImageEntries = size_t(6);
 
 const auto kKeyLibrary = u"maw_wallpapers_library"_q;
 const auto kKeyActiveId = u"maw_wallpapers_active_id"_q;
@@ -584,6 +584,7 @@ public:
 	, _startSec(std::max(0, startSec))
 	, _durationSec(std::max(0, durationSec))
 	, _liteMode(Extera::Bool(u"maw_opt_video_lite"_q))
+	, _aggressiveGc(Extera::Bool(u"maw_opt_aggressive_gc"_q))
 	, _lastUsedAt(crl::now()) {
 		if (!placeholder.isNull()) {
 			_currentFrame = placeholder.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -747,7 +748,7 @@ private:
 			_running.store(false);
 			return;
 		}
-		res.codec->thread_count = _liteMode ? 1 : 2;
+		res.codec->thread_count = (_liteMode || _aggressiveGc) ? 1 : 2;
 		if (avcodec_open2(res.codec, decoder, nullptr) < 0) {
 			_failed.store(true);
 			_running.store(false);
@@ -766,7 +767,9 @@ private:
 		const auto srcH = std::max(1, res.codec->height);
 		auto outW = srcW;
 		auto outH = srcH;
-		const auto maxDim = _liteMode ? 540 : kMaxVideoDecodeDim;
+		const auto maxDim = _liteMode
+			? 540
+			: (_aggressiveGc ? 960 : kMaxVideoDecodeDim);
 		if (outW > maxDim || outH > maxDim) {
 			const auto factor = double(maxDim) / std::max(outW, outH);
 			outW = std::max(2, int(std::round(outW * factor)) & ~1);
@@ -1034,6 +1037,7 @@ private:
 	int _startSec = 0;
 	int _durationSec = 0;
 	bool _liteMode = false;
+	bool _aggressiveGc = false;
 	crl::time _lastUsedAt = 0;
 
 	std::thread _thread;
@@ -2110,14 +2114,14 @@ private:
 				return QImage();
 			}
 			const auto maxImgDim = Extera::Bool(u"maw_opt_aggressive_gc"_q)
-				? 1920
+				? 1600
 				: kMaxImageDecodeDim;
 			base = LoadScaledImage(path, maxImgDim);
 			if (base.isNull()) {
 				return QImage();
 			}
 			const auto maxEntries = Extera::Bool(u"maw_opt_aggressive_gc"_q)
-				? size_t(3)
+				? size_t(2)
 				: kMaxImageCacheEntries;
 			while (_imageCache.size() >= maxEntries) {
 				auto oldest = std::min_element(
@@ -2141,7 +2145,7 @@ private:
 
 		auto processed = ProcessFrame(base, blurPx, sat, flipH);
 		const auto maxProc = Extera::Bool(u"maw_opt_aggressive_gc"_q)
-			? size_t(4)
+			? size_t(3)
 			: kMaxProcessedImageEntries;
 		while (_processedImageCache.size() >= maxProc) {
 			auto oldest = std::min_element(
@@ -2170,7 +2174,8 @@ private:
 				return slot.get();
 			}
 		}
-		const auto maxSlots = Extera::Bool(u"maw_opt_video_lite"_q)
+		const auto maxSlots = (Extera::Bool(u"maw_opt_video_lite"_q)
+				|| Extera::Bool(u"maw_opt_aggressive_gc"_q))
 			? size_t(1)
 			: kMaxConcurrentVideoSlots;
 		while (_videoSlots.size() >= maxSlots) {

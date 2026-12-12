@@ -1452,6 +1452,13 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 				? &thread->lastItemDialogsView()
 				: nullptr;
 			const auto &badge = row->entry()->chatListPeerBadge();
+			// Transparent rows need an alpha channel: QImage::fill(Qt::transparent)
+			// on an opaque RGB32 image gives solid black, which showed up as
+			// black flickering rows while scrolling in the MD3 / Glass styles.
+			const auto cacheFormat = (Maw::Glass::UnifiedBackground()
+				|| Extera::Md3::Enabled())
+				? QImage::Format_ARGB32_Premultiplied
+				: QImage::Format_RGB32;
 			_rowsScrollCache.paintRow(
 				p,
 				cacheKey,
@@ -1499,7 +1506,8 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 						}
 					}
 					_cachedRows[cacheKey] = std::move(cached);
-				});
+				},
+				cacheFormat);
 			paintCachedRowOverlays(p, row, cacheKey, context);
 		} else {
 			const auto animatingActive = activeMotion->anim.animating()

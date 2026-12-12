@@ -3271,9 +3271,12 @@ const QImage *UiHookAvatar(PeerData *peer) {
 	}
 	static auto cacheGen = 0;
 	static auto cache = base::flat_map<int64, QImage>();
+	// Share one image per spec instead of one 256x256 copy per dialog.
+	static auto bySpec = base::flat_map<QString, QImage>();
 	if (cacheGen != UiHooksGeneration) {
 		cacheGen = UiHooksGeneration;
 		cache.clear();
+		bySpec.clear();
 	}
 	const auto dialogId = DialogId(peer);
 	if (const auto it = cache.find(dialogId); it != cache.end()) {
@@ -3285,7 +3288,19 @@ const QImage *UiHookAvatar(PeerData *peer) {
 		{ u"dialog_id"_q, double(dialogId) },
 	});
 	state.uiHookInFlight = false;
-	auto image = result.isString() ? BuildAvatarFromSpec(result.toString()) : QImage();
+	auto image = QImage();
+	if (result.isString()) {
+		const auto spec = result.toString();
+		auto found = bySpec.find(spec);
+		if (found != bySpec.end()) {
+			image = found->second;
+		} else {
+			image = BuildAvatarFromSpec(spec);
+			if (bySpec.size() < 64) {
+				bySpec.emplace(spec, image);
+			}
+		}
+	}
 	const auto [it, _] = cache.emplace(dialogId, std::move(image));
 	return it->second.isNull() ? nullptr : &it->second;
 }

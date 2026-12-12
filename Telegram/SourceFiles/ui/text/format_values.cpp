@@ -33,6 +33,14 @@ constexpr auto kSecondsInYear = 365 * 24 * 60 * 60; // 31536000
 		tr::phrase<lngtag_ready, lngtag_total, lngtag_mb> phrase,
 		qint64 ready,
 		qint64 total) {
+	if (total < 0) {
+		total = 0;
+	}
+	if (ready < 0) {
+		ready = 0;
+	} else if (total > 0 && ready > total) {
+		ready = total;
+	}
 	QString readyStr, totalStr, mb;
 	if (total >= 1024 * 1024) { // more than 1 mb
 		readyStr = FormatTenths(ready * 10 / (1024 * 1024));
@@ -54,6 +62,9 @@ constexpr auto kSecondsInYear = 365 * 24 * 60 * 60; // 31536000
 } // namespace
 
 QString FormatSizeText(qint64 size) {
+	if (size < 0) {
+		size = 0;
+	}
 	if (size >= 1024 * 1024) { // more than 1 mb
 		return FormatTenths(size * 10 / (1024 * 1024))
 			+ ' '
