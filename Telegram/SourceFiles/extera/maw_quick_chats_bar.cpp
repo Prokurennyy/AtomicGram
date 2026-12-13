@@ -11,6 +11,7 @@
 #include "extera/maw_motion.h"
 #include <unordered_map>
 #include "history/history.h"
+#include "lang/lang_keys.h"
 #include "history/view/history_view_chat_section.h"
 #include "main/main_session.h"
 #include "window/window_adaptive.h"
@@ -389,7 +390,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 
 	if (_entries.empty()) {
 		// Empty hint pill.
-		const auto hint = u"+ Добавить чаты на панель быстрого доступа"_q;
+		const auto hint = tr::lng_exd_quick_empty_hint(tr::now);
 		p.setFont(st::normalFont);
 		p.setPen(st::windowSubTextFg);
 		p.drawText(listClip, Qt::AlignCenter, hint);
@@ -681,10 +682,10 @@ void Widget::contextMenuEvent(QContextMenuEvent *e) {
 	const auto idx = hitTest(e->pos());
 	if (idx >= 0 && idx < int(_entries.size())) {
 		const auto peerId = _entries[idx].peerId;
-		_menu->addAction(u"Открыть чат"_q, [=] {
+		_menu->addAction(tr::lng_exd_quick_chat_open(tr::now), [=] {
 			_controller->showPeerHistory(peerId);
 		}, &st::menuIconPin);
-		_menu->addAction(u"Разделить экран"_q, [=] {
+		_menu->addAction(tr::lng_exd_split_screen(tr::now), [=] {
 			if (const auto peer = _controller->session().data().peerLoaded(peerId)) {
 				const auto history = _controller->session().data().history(peer);
 				_controller->columns().setThirdSectionInfoEnabled(true);
@@ -693,7 +694,7 @@ void Widget::contextMenuEvent(QContextMenuEvent *e) {
 				}
 				_controller->updateColumnLayout();
 				if (!_controller->adaptive().isThreeColumn()) {
-					_controller->showToast(u"Разверните окно шире для разделения экрана"_q);
+					_controller->showToast(tr::lng_exd_split_screen_wide(tr::now));
 					return;
 				}
 				auto memento = std::make_shared<HistoryView::ChatMemento>(
@@ -708,24 +709,24 @@ void Widget::contextMenuEvent(QContextMenuEvent *e) {
 			}
 		}, &st::menuIconNewWindow);
 		if (idx > 0) {
-			_menu->addAction(u"Сдвинуть влево"_q, [=] {
+			_menu->addAction(tr::lng_exd_quick_move_left(tr::now), [=] {
 				MovePeer(peerId, -1);
 			}, &st::menuIconExpand);
 		}
 		if (idx + 1 < int(_entries.size())) {
-			_menu->addAction(u"Сдвинуть вправо"_q, [=] {
+			_menu->addAction(tr::lng_exd_quick_move_right(tr::now), [=] {
 				MovePeer(peerId, 1);
 			}, &st::menuIconExpand);
 		}
-		_menu->addAction(u"Убрать с панели"_q, [=] {
+		_menu->addAction(tr::lng_exd_quick_remove(tr::now), [=] {
 			RemovePeer(peerId);
 		}, &st::menuIconDelete);
 		_menu->addSeparator();
 	}
-	_menu->addAction(u"Добавить / выбрать чаты..."_q, [=] {
+	_menu->addAction(tr::lng_exd_quick_add(tr::now), [=] {
 		ShowAddChatBox(_controller);
 	}, &st::menuIconAddToFolder);
-	_menu->addAction(u"Настройки нижней панели"_q, [=] {
+	_menu->addAction(tr::lng_exd_quick_settings(tr::now), [=] {
 		ShowSettingsBox(_controller);
 	}, &st::menuIconSettings);
 	_menu->popup(e->globalPos());
@@ -733,7 +734,7 @@ void Widget::contextMenuEvent(QContextMenuEvent *e) {
 
 void ShowAddChatBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"Выбрать чаты для нижней панели"_q));
+		box->setTitle(tr::lng_exd_quick_select_title());
 		box->setWidth(st::boxWideWidth);
 
 		const auto content = box->verticalLayout();
@@ -742,7 +743,7 @@ void ShowAddChatBox(not_null<Window::SessionController*> controller) {
 			object_ptr<Ui::InputField>(
 				content,
 				st::defaultInputField,
-				rpl::single(u"Поиск чата..."_q)),
+				tr::lng_exd_quick_search()),
 			st::boxRowPadding);
 
 		const auto listWrap = content->add(object_ptr<Ui::VerticalLayout>(content));
@@ -793,7 +794,7 @@ void ShowAddChatBox(not_null<Window::SessionController*> controller) {
 			rebuildList(search->getLastText());
 		}, search->lifetime());
 
-		box->addButton(rpl::single(u"Готово"_q), [=] {
+		box->addButton(tr::lng_box_done(), [=] {
 			box->closeBox();
 		});
 	}));
@@ -801,14 +802,14 @@ void ShowAddChatBox(not_null<Window::SessionController*> controller) {
 
 void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"Нижняя панель быстрых чатов"_q));
+		box->setTitle(tr::lng_exd_quick_title());
 		box->setWidth(st::boxWideWidth);
 
 		const auto content = box->verticalLayout();
 
 		const auto enableBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Показать нижнюю панель чатов"_q),
+			tr::lng_exd_quick_show(),
 			st::settingsButtonNoIcon));
 		enableBtn->toggleOn(
 			Extera::Config::Instance().boolChanges(QString::fromLatin1(kKeyEnabled)));
@@ -818,7 +819,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 
 		const auto namesBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Показывать названия чатов рядом с аватаркой"_q),
+			tr::lng_exd_quick_show_names(),
 			st::settingsButtonNoIcon));
 		namesBtn->toggleOn(rpl::single(ShowNames()));
 		namesBtn->toggledChanges() | rpl::on_next([=](bool value) {
@@ -827,7 +828,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 
 		const auto pickBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Выбрать чаты для панели..."_q),
+			tr::lng_exd_quick_choose(),
 			st::settingsButtonNoIcon));
 		pickBtn->setClickedCallback([=] {
 			ShowAddChatBox(controller);
@@ -835,7 +836,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 
 		const auto clearBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Очистить все чаты с панели"_q),
+			tr::lng_exd_quick_clear(),
 			st::settingsButtonNoIcon));
 		clearBtn->setClickedCallback([=] {
 			SavePeerIds({});
@@ -843,9 +844,9 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 
 		Ui::AddDividerText(
 			content,
-			rpl::single(u"Вы также можете добавить или убрать любой чат через правый клик по нему в списке диалогов. Колёсико мыши прокручивает панель горизонтально."_q));
+			tr::lng_exd_quick_about());
 
-		box->addButton(rpl::single(u"Готово"_q), [=] {
+		box->addButton(tr::lng_box_done(), [=] {
 			box->closeBox();
 		});
 	}));

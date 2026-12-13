@@ -1406,7 +1406,7 @@ void CatsOnComposer::BuildSettingsContent(
 			}));
 		const auto slider = content->add(
 			object_ptr<Ui::MediaSlider>(content, st::settingsScale),
-			st::settingsScalePadding);
+			st::settingsBigScalePadding);
 		slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
 		const auto current = std::clamp(Extera::Int(key), minVal, maxVal);
 		slider->setValue(float64(current - minVal) / std::max(1, maxVal - minVal));

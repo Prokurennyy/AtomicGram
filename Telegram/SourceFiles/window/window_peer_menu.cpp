@@ -816,7 +816,7 @@ void Filler::addNewWindow(bool addSeparator) {
 				strong));
 		}
 	}, &st::menuIconNewWindow);
-	_addAction(u"Разделить экран"_q, [=] {
+	_addAction(tr::lng_exd_split_screen(tr::now), [=] {
 		Ui::PreventDelayedActivation();
 		if (const auto strong = weak.get()) {
 			const auto history = strong->owningHistory();
@@ -826,7 +826,7 @@ void Filler::addNewWindow(bool addSeparator) {
 			}
 			controller->updateColumnLayout();
 			if (!controller->adaptive().isThreeColumn()) {
-				controller->showToast(u"Разверните окно шире для разделения экрана"_q);
+				controller->showToast(tr::lng_exd_split_screen_wide(tr::now));
 				return;
 			}
 			auto memento = std::make_shared<HistoryView::ChatMemento>(
@@ -1960,7 +1960,9 @@ void Filler::fillContextMenuActions() {
 		const auto controller = _controller;
 		const auto hasWp = Maw::VideoBg::HasPeerWallpaper(peer->id.value);
 		_addAction(
-			hasWp ? u"Обои чата (свои)..."_q : u"Обои чата..."_q,
+			hasWp
+				? tr::lng_exd_wallpaper_chat_own(tr::now)
+				: tr::lng_exd_wallpaper_chat(tr::now),
 			[=] { Maw::VideoBg::ShowChatWallpaperBox(controller, peer); },
 			&st::menuIconPhoto);
 	}
@@ -2005,13 +2007,15 @@ void Filler::fillHistoryActions() {
 		const auto inBar = Maw::QuickChatsBar::Contains(peer->id);
 		_addAction(
 			inBar
-				? u"Убрать с нижней панели"_q
-				: u"Добавить на нижнюю панель"_q,
+				? tr::lng_exd_quick_remove_bar(tr::now)
+				: tr::lng_exd_quick_add_bar(tr::now),
 			[=] { Maw::QuickChatsBar::TogglePeer(peer->id); },
 			inBar ? &st::menuIconUnpin : &st::menuIconPin);
 		const auto hasWp = Maw::VideoBg::HasPeerWallpaper(peer->id.value);
 		_addAction(
-			hasWp ? u"Обои этого чата (свои)..."_q : u"Обои этого чата..."_q,
+			hasWp
+				? tr::lng_exd_wallpaper_this_chat_own(tr::now)
+				: tr::lng_exd_wallpaper_this_chat(tr::now),
 			[=] { Maw::VideoBg::ShowChatWallpaperBox(controller, peer); },
 			&st::menuIconPhoto);
 	}
