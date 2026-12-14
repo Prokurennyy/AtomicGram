@@ -1,6 +1,7 @@
 #include "extera/maw_litegram.h"
 
 #include "extera/extera_config.h"
+#include "lang/lang_keys.h"
 #include "ui/layers/generic_box.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
@@ -53,7 +54,7 @@ bool HideAttachBtn() {
 
 void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"LiteGram — убрать лишние кнопки"_q));
+		box->setTitle(tr::lng_exd_lite_title());
 		box->setWidth(st::boxWideWidth);
 
 		const auto content = box->verticalLayout();
@@ -74,7 +75,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		// Quick presets.
 		const auto hideMoneyBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Скрыть всё про деньги и промо (1 клик)"_q),
+			tr::lng_exd_lite_hide_money(),
 			st::settingsButtonNoIcon));
 		hideMoneyBtn->setClickedCallback([=] {
 			auto &cfg = Extera::Config::Instance();
@@ -87,7 +88,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 
 		const auto resetBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Показать все кнопки обратно"_q),
+			tr::lng_exd_lite_show_all(),
 			st::settingsButtonNoIcon));
 		resetBtn->setClickedCallback([=] {
 			auto &cfg = Extera::Config::Instance();
@@ -107,28 +108,28 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			}
 		});
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Деньги, звёзды и промо"_q));
-		addToggle(u"Скрыть «Кошелёк» и TON (Деньги)"_q, u"maw_lite_hide_wallet"_q);
-		addToggle(u"Скрыть «Звёзды Telegram»"_q, u"maw_lite_hide_stars"_q);
-		addToggle(u"Скрыть кнопки «Подарки» (в чате и настройках)"_q, u"maw_lite_hide_gifts"_q);
-		addToggle(u"Скрыть «Telegram Premium» в настройках"_q, u"maw_lite_hide_premium"_q);
-		addToggle(u"Скрыть «Telegram Business» в настройках"_q, u"maw_lite_hide_business"_q);
+		Ui::AddSubsectionTitle(content, tr::lng_exd_lite_money_section());
+		addToggle(tr::lng_exd_lite_hide_wallet(tr::now), u"maw_lite_hide_wallet"_q);
+		addToggle(tr::lng_exd_lite_hide_stars(tr::now), u"maw_lite_hide_stars"_q);
+		addToggle(tr::lng_exd_lite_hide_gifts(tr::now), u"maw_lite_hide_gifts"_q);
+		addToggle(tr::lng_exd_lite_hide_premium(tr::now), u"maw_lite_hide_premium"_q);
+		addToggle(tr::lng_exd_lite_hide_business(tr::now), u"maw_lite_hide_business"_q);
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Боковое меню"_q));
-		addToggle(u"Скрыть «Звонки» в меню"_q, u"maw_lite_hide_calls"_q);
-		addToggle(u"Скрыть «Контакты» в меню"_q, u"maw_lite_hide_contacts"_q);
-		addToggle(u"Скрыть «Создать группу / канал» в меню"_q, u"maw_lite_hide_create"_q);
+		Ui::AddSubsectionTitle(content, tr::lng_exd_lite_sidebar_section());
+		addToggle(tr::lng_exd_lite_hide_calls(tr::now), u"maw_lite_hide_calls"_q);
+		addToggle(tr::lng_exd_lite_hide_contacts(tr::now), u"maw_lite_hide_contacts"_q);
+		addToggle(tr::lng_exd_lite_hide_create(tr::now), u"maw_lite_hide_create"_q);
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Чаты и поле ввода"_q));
-		addToggle(u"Скрыть «Истории» в списке чатов"_q, u"hide_stories"_q);
-		addToggle(u"Скрыть кнопку эмодзи/стикеров в поле ввода"_q, u"maw_lite_hide_emoji_btn"_q);
-		addToggle(u"Скрыть кнопку вложений (скрепка) в поле ввода"_q, u"maw_lite_hide_attach_btn"_q);
+		Ui::AddSubsectionTitle(content, tr::lng_exd_lite_chats_section());
+		addToggle(tr::lng_exd_lite_hide_stories(tr::now), u"hide_stories"_q);
+		addToggle(tr::lng_exd_lite_hide_emoji_btn(tr::now), u"maw_lite_hide_emoji_btn"_q);
+		addToggle(tr::lng_exd_lite_hide_attach_btn(tr::now), u"maw_lite_hide_attach_btn"_q);
 
 		Ui::AddDividerText(
 			content,
-			rpl::single(u"Убирает лишние кнопки из бокового меню, настроек и поля ввода сообщений для максимально чистого интерфейса."_q));
+			tr::lng_exd_lite_description());
 
-		box->addButton(rpl::single(u"Готово"_q), [=] {
+		box->addButton(tr::lng_exd_lite_done(), [=] {
 			box->closeBox();
 		});
 	}));

@@ -10416,4 +10416,57 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_exd_opencode_key_box" = "OpenCode Zen Key (opencode.ai/auth)";
 "lng_exd_public_free" = "Public (FREE)";
 
+"lng_exd_lite_title" = "LiteGram — remove extra buttons";
+"lng_exd_lite_hide_money" = "Hide everything about money and promo (1 click)";
+"lng_exd_lite_show_all" = "Show all buttons again";
+"lng_exd_lite_money_section" = "Money, stars and promo";
+"lng_exd_lite_hide_wallet" = "Hide Wallet and TON (Money)";
+"lng_exd_lite_hide_stars" = "Hide Telegram Stars";
+"lng_exd_lite_hide_gifts" = "Hide Gifts buttons (in chat and settings)";
+"lng_exd_lite_hide_premium" = "Hide Telegram Premium in settings";
+"lng_exd_lite_hide_business" = "Hide Telegram Business in settings";
+"lng_exd_lite_sidebar_section" = "Side menu";
+"lng_exd_lite_hide_calls" = "Hide Calls in the menu";
+"lng_exd_lite_hide_contacts" = "Hide Contacts in the menu";
+"lng_exd_lite_hide_create" = "Hide Create Group / Channel in the menu";
+"lng_exd_lite_chats_section" = "Chats and message field";
+"lng_exd_lite_hide_stories" = "Hide Stories in the chat list";
+"lng_exd_lite_hide_emoji_btn" = "Hide emoji/stickers button in the message field";
+"lng_exd_lite_hide_attach_btn" = "Hide attachment (paperclip) button in the message field";
+"lng_exd_lite_description" = "Removes extra buttons from the side menu, settings and message field for the cleanest possible interface.";
+"lng_exd_lite_done" = "Done";
+
+"lng_exd_typing_title" = "Typing and deletion animation";
+"lng_exd_typing_enable" = "Enable typing animation";
+"lng_exd_typing_erase" = "Separate animation when deleting (Backspace)";
+"lng_exd_typing_smooth_caret" = "Smooth sliding caret";
+"lng_exd_typing_style_section" = "Animation style";
+"lng_exd_typing_style_burst" = "Burst";
+"lng_exd_typing_style_spring" = "Spring";
+"lng_exd_typing_style_neon" = "Neon";
+"lng_exd_typing_style_sparks" = "Sparks";
+"lng_exd_typing_style_wave" = "Wave";
+"lng_exd_typing_style_type" = "Typewriter";
+"lng_exd_typing_color_section" = "Effect colour";
+"lng_exd_typing_color_accent" = "Accent";
+"lng_exd_typing_color_rainbow" = "Rainbow";
+"lng_exd_typing_color_blue" = "Blue";
+"lng_exd_typing_color_pink" = "Pink";
+"lng_exd_typing_color_mono" = "Monochrome";
+"lng_exd_typing_speed" = "Animation speed";
+"lng_exd_typing_intensity" = "Brightness / intensity";
+"lng_exd_typing_size" = "Effect size";
+"lng_exd_typing_test_section" = "Test (type and erase)";
+"lng_exd_typing_test_hint" = "Type and erase text...";
+
+"lng_exd_anim_section" = "Interface animations";
+"lng_exd_anim_enable" = "Enable MawGram animations";
+"lng_exd_anim_off" = "Off";
+"lng_exd_anim_smooth" = "Smooth";
+"lng_exd_anim_speed" = "Animation speed";
+"lng_exd_anim_fps" = "Animation frame rate";
+"lng_exd_anim_hover" = "Hover animations";
+"lng_exd_anim_messages" = "Message appearance animation";
+"lng_exd_anim_splash" = "MawGram startup animation";
+
 // Keys finished

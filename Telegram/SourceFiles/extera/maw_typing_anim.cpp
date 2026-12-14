@@ -1,4 +1,5 @@
 #include "extera/maw_typing_anim.h"
+#include "lang/lang_keys.h"
 
 #include "extera/extera_config.h"
 #include "extera/maw_glass.h"
@@ -724,7 +725,7 @@ void Attach(not_null<Ui::InputField*> field) {
 
 void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(u"Анимация при вводе и удалении"_q));
+		box->setTitle(tr::lng_exd_typing_title());
 		box->setWidth(st::boxWideWidth);
 
 		const auto content = box->verticalLayout();
@@ -740,11 +741,11 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			}, btn->lifetime());
 		};
 
-		addToggle(u"Включить анимацию при вводе"_q, u"maw_typing_anim"_q);
-		addToggle(u"Отдельная анимация при удалении (Backspace)"_q, u"maw_typing_erase_anim"_q);
-		addToggle(u"Плавный скользящий курсор"_q, u"maw_typing_smooth_caret"_q);
+		addToggle(tr::lng_exd_typing_enable(tr::now), u"maw_typing_anim"_q);
+		addToggle(tr::lng_exd_typing_erase(tr::now), u"maw_typing_erase_anim"_q);
+		addToggle(tr::lng_exd_typing_smooth_caret(tr::now), u"maw_typing_smooth_caret"_q);
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Стиль анимации"_q));
+		Ui::AddSubsectionTitle(content, tr::lng_exd_typing_style_section());
 
 		const auto styleStrip = content->add(
 			object_ptr<Ui::RpWidget>(content),
@@ -753,12 +754,12 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		styleStrip->setCursor(style::cur_pointer);
 
 		const auto labels = std::array<QString, kStyleCount>{
-			u"Всплеск"_q,
-			u"Пружинка"_q,
-			u"Неон"_q,
-			u"Искры"_q,
-			u"Волна"_q,
-			u"Печать"_q,
+			tr::lng_exd_typing_style_burst(tr::now),
+			tr::lng_exd_typing_style_spring(tr::now),
+			tr::lng_exd_typing_style_neon(tr::now),
+			tr::lng_exd_typing_style_sparks(tr::now),
+			tr::lng_exd_typing_style_wave(tr::now),
+			tr::lng_exd_typing_style_type(tr::now),
 		};
 
 		styleStrip->paintRequest() | rpl::on_next([=](QRect) {
@@ -808,7 +809,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			}
 		}, styleStrip->lifetime());
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Цвет эффектов"_q));
+		Ui::AddSubsectionTitle(content, tr::lng_exd_typing_color_section());
 
 		const auto colorStrip = content->add(
 			object_ptr<Ui::RpWidget>(content),
@@ -817,11 +818,11 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		colorStrip->setCursor(style::cur_pointer);
 
 		const auto colorLabels = std::array<QString, kColorCount>{
-			u"Акцент"_q,
-			u"Радуга"_q,
-			u"Голубой"_q,
-			u"Роза"_q,
-			u"Моно"_q,
+			tr::lng_exd_typing_color_accent(tr::now),
+			tr::lng_exd_typing_color_rainbow(tr::now),
+			tr::lng_exd_typing_color_blue(tr::now),
+			tr::lng_exd_typing_color_pink(tr::now),
+			tr::lng_exd_typing_color_mono(tr::now),
 		};
 
 		colorStrip->paintRequest() | rpl::on_next([=](QRect) {
@@ -886,20 +887,20 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			slider->setChangeFinishedCallback(apply);
 		};
 
-		addSlider(u"Скорость анимации"_q, u"maw_typing_speed"_q, 50, 200, u"%"_q);
-		addSlider(u"Яркость / интенсивность"_q, u"maw_typing_intensity"_q, 30, 150, u"%"_q);
-		addSlider(u"Размер эффекта"_q, u"maw_typing_size"_q, 60, 160, u"%"_q);
+		addSlider(tr::lng_exd_typing_speed(tr::now), u"maw_typing_speed"_q, 50, 200, u"%"_q);
+		addSlider(tr::lng_exd_typing_intensity(tr::now), u"maw_typing_intensity"_q, 30, 150, u"%"_q);
+		addSlider(tr::lng_exd_typing_size(tr::now), u"maw_typing_size"_q, 60, 160, u"%"_q);
 
-		Ui::AddSubsectionTitle(content, rpl::single(u"Тест (попечатайте и постирайте)"_q));
+		Ui::AddSubsectionTitle(content, tr::lng_exd_typing_test_section());
 		const auto preview = content->add(
 			object_ptr<Ui::InputField>(
 				content,
 				st::defaultInputField,
-				rpl::single(u"Напечатайте и сотрите текст..."_q)),
+				tr::lng_exd_typing_test_hint()),
 			st::boxRowPadding);
 		Attach(preview);
 
-		box->addButton(rpl::single(u"Готово"_q), [=] {
+		box->addButton(tr::lng_exd_lite_done(), [=] {
 			box->closeBox();
 		});
 	}));
