@@ -421,6 +421,17 @@ void SyncSpinTimer() {
 	auto &c = Cache();
 	const auto bg = Window::Theme::Background();
 	const auto &prepared = bg->prepared();
+	if (prepared.isNull() && (c.windowSize == windowSize)) {
+		// While the window is being resized the theme may briefly report an
+		// empty prepared background. Rebuilding from scratch in that moment
+		// paints a flat colour for one frame, which is the black flash seen
+		// on resize. A stale wallpaper of the right size looks much better.
+		if (!blurred && !c.crisp.isNull()) {
+			return c.crisp;
+		} else if (blurred && !c.blurred.isNull()) {
+			return c.blurred;
+		}
+	}
 	const auto blur = BlurStrength();
 	const auto night = Window::Theme::IsNightMode();
 	const auto md3e = Md3ExpressiveMode();
@@ -1430,10 +1441,10 @@ void BuildSettingsContent(
 		addToggle(tr::lng_maw_glass_border(), u"maw_glass_border"_q);
 
 		// Global Animation settings (master toggle, style, speed, FPS, sub-toggles)
-		Ui::AddSubsectionTitle(content, rpl::single(u"Анимации интерфейса"_q));
+		Ui::AddSubsectionTitle(content, tr::lng_exd_anim_section());
 		const auto animMasterBtn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
-			rpl::single(u"Включить анимации MawGram"_q),
+			tr::lng_exd_anim_enable(),
 			st::settingsButtonNoIcon));
 		animMasterBtn->toggleOn(
 			Extera::Config::Instance().boolChanges(u"maw_anim_enabled"_q));
@@ -1479,8 +1490,8 @@ void BuildSettingsContent(
 			const auto accent = AccentColor();
 			const auto cellW = qreal(animStrip->width()) / 3.;
 			const auto labels = std::array<QString, 3>{
-				u"Выкл"_q,
-				u"Плавно"_q,
+				tr::lng_exd_anim_off(tr::now),
+				tr::lng_exd_anim_smooth(tr::now),
 				u"Expressive"_q,
 			};
 			for (auto i = 0; i < 3; ++i) {
@@ -1537,7 +1548,7 @@ void BuildSettingsContent(
 				}));
 			const auto slider = content->add(
 				object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
-				st::settingsScalePadding);
+				st::settingsBigScalePadding);
 			slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
 			const auto current = std::clamp(Extera::Int(key), minVal, maxVal);
 			slider->setValue(
@@ -1550,8 +1561,8 @@ void BuildSettingsContent(
 			slider->setChangeProgressCallback(applyVal);
 			slider->setChangeFinishedCallback(applyVal);
 		};
-		addAnimSlider(u"Скорость анимаций"_q, u"maw_anim_speed"_q, 50, 180, u"%"_q);
-		addAnimSlider(u"Частота кадров анимаций"_q, u"maw_anim_fps"_q, 30, 240, u" FPS"_q);
+		addAnimSlider(tr::lng_exd_anim_speed(tr::now), u"maw_anim_speed"_q, 50, 180, u"%"_q);
+		addAnimSlider(tr::lng_exd_anim_fps(tr::now), u"maw_anim_fps"_q, 30, 240, u" FPS"_q);
 
 		const auto addAnimSubToggle = [&](const QString &title, const QString &key) {
 			const auto btn = content->add(object_ptr<Ui::SettingsButton>(
@@ -1564,9 +1575,9 @@ void BuildSettingsContent(
 				SyncMd3Palette();
 			}, btn->lifetime());
 		};
-		addAnimSubToggle(u"Анимации при наведении"_q, u"maw_anim_hover"_q);
-		addAnimSubToggle(u"Анимация появления сообщений"_q, u"maw_anim_messages"_q);
-		addAnimSubToggle(u"Анимация запуска MawGram"_q, u"maw_anim_splash"_q);
+		addAnimSubToggle(tr::lng_exd_anim_hover(tr::now), u"maw_anim_hover"_q);
+		addAnimSubToggle(tr::lng_exd_anim_messages(tr::now), u"maw_anim_messages"_q);
+		addAnimSubToggle(tr::lng_exd_anim_splash(tr::now), u"maw_anim_splash"_q);
 
 		Ui::AddDividerText(content, tr::lng_maw_glass_about());
 
@@ -1586,7 +1597,7 @@ void BuildSettingsContent(
 				}));
 			const auto slider = content->add(
 				object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
-				st::settingsScalePadding);
+				st::settingsBigScalePadding);
 			slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
 			const auto current = std::clamp(Extera::Int(key), minVal, maxVal);
 			slider->setValue(

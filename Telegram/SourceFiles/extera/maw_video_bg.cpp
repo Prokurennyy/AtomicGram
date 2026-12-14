@@ -4162,7 +4162,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 						}));
 					const auto slider = tabContainer->add(
 						object_ptr<Ui::MediaSlider>(tabContainer, st::defaultContinuousSlider),
-						st::settingsScalePadding);
+						st::settingsBigScalePadding);
 					slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
 					const auto current = std::clamp(Extera::Int(key), minVal, maxVal);
 					slider->setValue(

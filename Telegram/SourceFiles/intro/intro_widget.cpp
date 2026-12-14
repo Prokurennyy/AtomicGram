@@ -48,6 +48,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_intro.h"
 #include "base/qt/qt_common_adapters.h"
 
+#include <QtGui/QBrush>
+
 namespace Intro {
 namespace {
 
@@ -727,6 +729,8 @@ void Widget::showControls() {
 }
 
 void Widget::setupNextButton() {
+	// Keep a solid base color: the glass theme's hover brush is translucent.
+	_next->entity()->setBrushOverride(QBrush(st::introNextButton.textBg));
 	_next->entity()->setClickedCallback([=] { getStep()->submit(); });
 
 	_next->entity()->setText(getStep()->nextButtonText(

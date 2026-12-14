@@ -1469,6 +1469,14 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 						|| Extera::Md3::Enabled();
 					if (transparentRow) {
 						image.fill(Qt::transparent);
+					} else {
+						// Opaque cache: never leave the buffer uninitialised.
+						// RowPainter can paint the row background with a
+						// semi-transparent brush (currentBg animates between
+						// dialogsBg and dialogsBgOver while a folder opens), and
+						// blending that over uninitialised RGB32 memory produced
+						// solid black rows.
+						image.fill(st::dialogsBg->c);
 					}
 					if (view) {
 						view->resetLastPaintGeometry();

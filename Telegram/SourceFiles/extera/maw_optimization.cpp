@@ -966,7 +966,7 @@ void BuildSectionContent(
 			}));
 		const auto slider = content->add(
 			object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
-			st::settingsScalePadding);
+			st::settingsBigScalePadding);
 		slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
 		const auto cur = std::clamp(Extera::Int(key), minVal, maxVal);
 		slider->setValue(float64(cur - minVal) / std::max(1, maxVal - minVal));

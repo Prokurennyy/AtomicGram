@@ -2901,7 +2901,12 @@ void TopBar::paintUserpic(QPainter &p, const QRect &geometry) {
 			auto hq = PainterHighQualityEnabler(p);
 			auto path = QPainterPath();
 			const auto rect = QRectF(geometry);
-			if (Ui::UserpicCorners() < 28) {
+			if (Maw::Glass::AvatarShape() > 0) {
+				path = Maw::Glass::AvatarShapePath(
+					rect,
+					Maw::Glass::AvatarShape(),
+					Maw::Glass::AvatarRotate());
+			} else if (Ui::UserpicCorners() < 28) {
 				const auto radius = std::min(rect.width(), rect.height()) * Ui::UserpicCorners() / 56.;
 				path.addRoundedRect(rect, radius, radius);
 			} else {
@@ -2928,12 +2933,16 @@ void TopBar::paintUserpic(QPainter &p, const QRect &geometry) {
 		}
 	}
 	const auto key = _peer->userpicUniqueKey(_userpicView);
+	const auto shapeKey = Maw::Glass::AvatarShape() * 2
+		+ (Maw::Glass::AvatarRotate() ? 1 : 0);
 	const auto overlayActive = _uploadOverlay && _uploadOverlay->shown();
 	const auto awaitingCloud = _waitingUserpicCloudLoad
 		&& !_peer->userpicCloudImage(_userpicView);
-	if (!overlayActive && !awaitingCloud && _userpicUniqueKey != key) {
+	if (!overlayActive && !awaitingCloud
+		&& (_userpicUniqueKey != key || _userpicShapeKey != shapeKey)) {
 		_waitingUserpicCloudLoad = false;
 		_userpicUniqueKey = key;
+		_userpicShapeKey = shapeKey;
 		const auto fullSize = st::infoProfileTopBarPhotoSize;
 		const auto scaled = fullSize * style::DevicePixelRatio();
 		auto image = QImage();

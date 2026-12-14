@@ -154,9 +154,14 @@ void AddToggle(
 				- st.padding.right()
 				- st.toggleSkip
 				- st.toggle.diameter * 2);
+			// The title may wrap to two or more lines, so place the
+			// subtitle below the *actual* title height instead of a
+			// fixed single-line offset (which made the subtitle overlap
+			// the second line of a long title).
+			const auto titleHeight = button->titleTextHeight(width);
 			label->moveToLeft(
 				st.padding.left(),
-				st.padding.top() + st.height + st::exteraSubtitleSkip);
+				st.padding.top() + titleHeight + st::exteraSubtitleSkip);
 			const auto extra = std::max(
 				label->height() - st::exteraSubtitle.style.font->height,
 				0);
@@ -1502,15 +1507,16 @@ void AddStreamerRow(SectionBuilder &builder) {
 			- st.padding.left()
 			- st.padding.right()
 			- toggle->width());
+		const auto titleHeight = button->titleTextHeight(outer.width());
 		label->moveToLeft(
 			st.padding.left(),
-			st.padding.top() + st.height + st::exteraSubtitleSkip);
+			st.padding.top() + titleHeight + st::exteraSubtitleSkip);
 		const auto extra = std::max(
 			label->height() - st::exteraSubtitle.style.font->height,
 			0);
 		auto padding = st.padding;
 		padding.setBottom(padding.bottom() + extra);
-		if (button->height() != padding.top() + st.height + padding.bottom()) {
+		if (button->height() != padding.top() + titleHeight + padding.bottom()) {
 			button->setPaddingOverride(padding);
 		}
 	}, toggle->lifetime());
@@ -4163,9 +4169,16 @@ void FillSearchResults(
 			title->resizeToWidth(available);
 			path->resizeToWidth(available);
 			title->moveToLeft(st.padding.left(), st.padding.top());
+			const auto titleHeight = button->titleTextHeight(width);
 			path->moveToLeft(
 				st.padding.left(),
-				st.padding.top() + st.height + st::exteraSubtitleSkip);
+				st.padding.top() + titleHeight + st::exteraSubtitleSkip);
+			const auto extra = std::max(
+				path->height() - st::exteraSubtitle.style.font->height,
+				0);
+			auto padding = st.padding;
+			padding.setBottom(padding.bottom() + extra);
+			button->setPaddingOverride(padding);
 		}, button->lifetime());
 		if (toggle) {
 			button->toggleOn(rpl::single(Extera::Bool(key)));
@@ -4881,13 +4894,13 @@ void BuildAiChat(SectionBuilder &builder) {
 		});
 		builder.addButton({
 			.id = u"extera/ai_opencode_key"_q,
-			.title = rpl::single(u"Ключ OpenCode Zen (необязательно)"_q),
+			.title = tr::lng_exd_opencode_key_title(),
 			.icon = { &st::menuIcon2SV },
 			.label = Config().stringChanges(
 				u"ai_chat_llm_key"_q
 			) | rpl::map([](const QString &value) {
 				return value.trimmed().isEmpty()
-					? u"Публичный (FREE)"_q
+					? tr::lng_exd_public_free(tr::now)
 					: tr::lng_exd_premium_gemini_set(tr::now);
 			}),
 			.onClick = [=] {
@@ -4895,7 +4908,7 @@ void BuildAiChat(SectionBuilder &builder) {
 					ShowStringBox(
 						controller,
 						u"ai_chat_llm_key"_q,
-						rpl::single(u"Ключ OpenCode Zen (opencode.ai/auth)"_q),
+						tr::lng_exd_opencode_key_box(),
 						tr::lng_exd_port_key_placeholder());
 				}
 			},
@@ -5014,7 +5027,10 @@ void BuildAiChat(SectionBuilder &builder) {
 				&tr::lng_extera_ai_role_translator,
 				&tr::lng_extera_ai_role_editor,
 				&tr::lng_extera_ai_role_summary,
-			});
+			},
+			{},
+			nullptr,
+			&st::menuIconUsername);
 		AddChoice(
 			builder,
 			u"ai_chat_history"_q,
@@ -5024,7 +5040,10 @@ void BuildAiChat(SectionBuilder &builder) {
 				&tr::lng_extera_ai_history_10,
 				&tr::lng_extera_ai_history_30,
 				&tr::lng_extera_ai_history_all,
-			});
+			},
+			{},
+			nullptr,
+			&st::menuIconChats);
 	});
 	AddAbout(builder, tr::lng_extera_ai_history_about());
 

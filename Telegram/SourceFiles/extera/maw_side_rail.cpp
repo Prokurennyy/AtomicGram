@@ -332,7 +332,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 				p.setBrush(bg);
 				p.drawRoundedRect(r, 11., 11.);
 
-				p.setPen(active ? accent : st::windowFg->c);
+				p.setPen(st::windowFg->c);
 				p.setFont(st::semiboldFont);
 				p.drawText(r, Qt::AlignCenter, posLabels[i]);
 			}
