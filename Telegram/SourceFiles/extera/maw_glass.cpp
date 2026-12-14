@@ -421,6 +421,17 @@ void SyncSpinTimer() {
 	auto &c = Cache();
 	const auto bg = Window::Theme::Background();
 	const auto &prepared = bg->prepared();
+	if (prepared.isNull() && (c.windowSize == windowSize)) {
+		// While the window is being resized the theme may briefly report an
+		// empty prepared background. Rebuilding from scratch in that moment
+		// paints a flat colour for one frame, which is the black flash seen
+		// on resize. A stale wallpaper of the right size looks much better.
+		if (!blurred && !c.crisp.isNull()) {
+			return c.crisp;
+		} else if (blurred && !c.blurred.isNull()) {
+			return c.blurred;
+		}
+	}
 	const auto blur = BlurStrength();
 	const auto night = Window::Theme::IsNightMode();
 	const auto md3e = Md3ExpressiveMode();
