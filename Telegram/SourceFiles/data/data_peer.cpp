@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image.h"
 #include "ui/chat/chat_style.h"
 #include "ui/empty_userpic.h"
+#include "extera/maw_glass.h"
 #include "ui/text/text_options.h"
 #include "ui/painter.h"
 #include "ui/unread_badge.h"
@@ -542,6 +543,9 @@ QImage PeerData::GenerateUserpicImage(
 		Ui::PeerUserpicView &view,
 		int size,
 		std::optional<int> radius) {
+	// Apply the selected Glass avatar shape to full-size userpics too.
+	const auto customShape = Maw::Glass::AvatarShape();
+	const auto customRotate = Maw::Glass::AvatarRotate();
 	if (const auto userpic = peer->userpicCloudImage(view)) {
 		auto image = userpic->scaled(
 			{ size, size },
@@ -558,6 +562,23 @@ QImage PeerData::GenerateUserpicImage(
 			return round(*radius);
 		} else if (peer->isForum()) {
 			return round(size * Ui::ForumUserpicRadiusMultiplier());
+		} else if (customShape > 0) {
+			QImage mask(image.size(), QImage::Format_ARGB32_Premultiplied);
+			mask.fill(Qt::transparent);
+			{
+				Painter mp(&mask);
+				mp.setRenderHint(QPainter::Antialiasing);
+				mp.setPen(Qt::NoPen);
+				mp.setBrush(Qt::white);
+				mp.drawPath(Maw::Glass::AvatarShapePath(
+					QRectF(0., 0., image.width(), image.height()),
+					customShape,
+					customRotate));
+			}
+			QPainter cp(&image);
+			cp.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+			cp.drawImage(0, 0, mask);
+			return image;
 		} else if (Ui::UserpicCorners() < 28) {
 			const auto custom = size * Ui::UserpicCorners() / 56;
 			return custom ? round(custom) : image;
@@ -584,6 +605,13 @@ QImage PeerData::GenerateUserpicImage(
 			size,
 			size,
 			size * Ui::ForumUserpicRadiusMultiplier());
+	} else if (customShape > 0) {
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setClipPath(Maw::Glass::AvatarShapePath(
+			QRectF(0., 0., size, size),
+			customShape,
+			customRotate));
+		peer->ensureEmptyUserpic()->paintSquare(p, 0, 0, size, size);
 	} else if (Ui::UserpicCorners() < 28) {
 		const auto custom = size * Ui::UserpicCorners() / 56;
 		if (custom) {
