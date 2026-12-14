@@ -26,7 +26,7 @@
 namespace Extera::Update {
 namespace {
 
-constexpr auto kExteraBase = "0.6.9.10";
+constexpr auto kExteraBase = "0.6.9.12";
 constexpr auto kExteraBaseNumber = AppVersion;
 constexpr auto kExteraBuild = 0;
 constexpr auto kExteraSuffix = " beta";
