@@ -46,11 +46,58 @@ namespace Data {
 namespace {
 
 constexpr auto kMaxPerRequest = 100;
+// M4 (F22): an unused instance is evicted by a non-aggressive trim once it
+// has been idle for this long.
+constexpr auto kInstanceIdleTimeout = crl::time(30 * 1000);
 #if 0 // inject-to-on_main
 constexpr auto kUnsubscribeUpdatesDelay = 3 * crl::time(1000);
 #endif
 
 using SizeTag = CustomEmojiManager::SizeTag;
+
+// M4 (F22): wrap the Ui::CustomEmoji::Object handed out by the manager so
+// that the manager learns when the last reference to an instance goes away.
+// This keeps eviction safe: an instance is only erased once no live object
+// points at it (lib_ui keeps that state private on Instance).
+class TrackedCustomEmoji final : public Ui::Text::CustomEmoji {
+public:
+	TrackedCustomEmoji(
+		std::unique_ptr<Ui::CustomEmoji::Object> object,
+		Fn<void()> released)
+	: _object(std::move(object))
+	, _released(std::move(released)) {
+	}
+	~TrackedCustomEmoji() {
+		if (_released) {
+			_released();
+		}
+	}
+
+	int width() override {
+		return _object->width();
+	}
+	QString entityData() override {
+		return _object->entityData();
+	}
+	void paint(
+			QPainter &p,
+			const Ui::Text::CustomEmoji::Context &context) override {
+		_object->paint(p, context);
+	}
+	void unload() override {
+		_object->unload();
+	}
+	bool ready() override {
+		return _object->ready();
+	}
+	bool readyInDefaultState() override {
+		return _object->readyInDefaultState();
+	}
+
+private:
+	const std::unique_ptr<Ui::CustomEmoji::Object> _object;
+	const Fn<void()> _released;
+};
 
 class CallbackListener final : public CustomEmojiManager::Listener {
 public:
@@ -475,6 +522,30 @@ CustomEmojiManager::CustomEmojiManager(not_null<Session*> owner)
 
 CustomEmojiManager::~CustomEmojiManager() = default;
 
+void CustomEmojiManager::trimInstances(bool aggressive) {
+	const auto now = crl::now();
+	for (auto sizeIndex = 0; sizeIndex != kSizeCount; ++sizeIndex) {
+		auto &meta = _instanceMeta[sizeIndex];
+		for (auto i = begin(meta); i != end(meta);) {
+			const auto &state = i->second;
+			// Never touch an instance that still has a live object: lib_ui
+			// holds raw Instance pointers in those objects.
+			if (state.objects != 0) {
+				++i;
+				continue;
+			}
+			const auto idle = !state.lastUsed
+				|| now - state.lastUsed > kInstanceIdleTimeout;
+			if (aggressive || idle) {
+				_instances[sizeIndex].erase(i->first);
+				i = meta.erase(i);
+			} else {
+				++i;
+			}
+		}
+	}
+}
+
 template <typename LoaderFactory>
 std::unique_ptr<Ui::Text::CustomEmoji> CustomEmojiManager::create(
 		DocumentId documentId,
@@ -513,10 +584,31 @@ std::unique_ptr<Ui::Text::CustomEmoji> CustomEmojiManager::create(
 			defaultWidth,
 			Ui::Emoji::GetCustomSizeNormal())
 		: defaultWidth;
-	return std::make_unique<Ui::CustomEmoji::Object>(
+
+	// M4 (F22): account for the new live object and arrange for the manager
+	// to be notified when it is destroyed, so trimInstances() can evict only
+	// instances with no remaining references.
+	const auto sizeIndex = SizeIndex(tag);
+	const auto weak = base::make_weak(this);
+	const auto released = [weak, sizeIndex, documentId] {
+		if (const auto strong = weak.get()) {
+			const auto j = strong->_instanceMeta[sizeIndex].find(documentId);
+			if (j != end(strong->_instanceMeta[sizeIndex])
+				&& j->second.objects > 0) {
+				--j->second.objects;
+			}
+		}
+	};
+	auto object = std::make_unique<Ui::CustomEmoji::Object>(
 		i->second.get(),
 		std::move(update),
 		width);
+	auto &state = _instanceMeta[sizeIndex][documentId];
+	++state.objects;
+	state.lastUsed = crl::now();
+	return std::make_unique<TrackedCustomEmoji>(
+		std::move(object),
+		std::move(released));
 }
 
 Ui::Text::CustomEmojiFactory CustomEmojiManager::factory(

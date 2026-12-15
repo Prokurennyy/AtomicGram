@@ -742,6 +742,15 @@ private:
 
 };
 
+// M4 (F24): cross-window bookkeeping for inactive History::blocks unloading.
+// A history currently shown in any chat view is marked displayed and is
+// never unloaded. Recently displayed histories are kept warm (an LRU of a
+// few chats); older inactive ones may have their view blocks discarded and
+// transparently rebuilt on the next open.
+void MarkHistoryDisplayed(not_null<History*> history);
+void UnmarkHistoryDisplayed(not_null<History*> history);
+void TrimInactiveHistoryBlocks(bool aggressive);
+
 class HistoryBlock {
 public:
 	using Element = HistoryView::Element;

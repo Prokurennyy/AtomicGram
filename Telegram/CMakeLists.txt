@@ -577,6 +577,8 @@ PRIVATE
     chat_helpers/ttl_media_layer_widget.h
     core/application.cpp
     core/application.h
+    core/memory_trimmer.cpp
+    core/memory_trimmer.h
     core/proxy_rotation_manager.cpp
     core/proxy_rotation_manager.h
     core/cached_webview_availability.h
@@ -1872,6 +1874,8 @@ PRIVATE
     platform/win/launcher_win.h
     platform/win/integration_win.cpp
     platform/win/integration_win.h
+    platform/win/memory_trim_win.cpp
+    platform/win/memory_trim_win.h
     platform/win/main_window_win.cpp
     platform/win/main_window_win.h
     platform/win/notifications_manager_win.cpp

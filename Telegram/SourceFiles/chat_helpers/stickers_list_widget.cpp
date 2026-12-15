@@ -3215,9 +3215,9 @@ TabbedSelector::InnerFooter *StickersListWidget::getFooter() const {
 void StickersListWidget::processHideFinished() {
 	_choosingUpdated.fire(TabbedSelector::Action::Cancel);
 	clearSelection();
-	clearHeavyData();
+	clearHeavyData(true);
 	if (_footer) {
-		_footer->clearHeavyData();
+		_footer->clearHeavyData(true);
 	}
 }
 
@@ -3225,9 +3225,9 @@ void StickersListWidget::processPanelHideFinished() {
 	if (_localSetsManager->clearInstalledLocally()) {
 		refreshStickers();
 	}
-	clearHeavyData();
+	clearHeavyData(true);
 	if (_footer) {
-		_footer->clearHeavyData();
+		_footer->clearHeavyData(true);
 	}
 }
 
@@ -3244,12 +3244,12 @@ void StickersListWidget::setSection(Section section) {
 		: _mySets.front().stickers.size();
 }
 
-void StickersListWidget::clearHeavyData() {
+void StickersListWidget::clearHeavyData(bool clearSavedFrames) {
 	for (auto &set : shownSets()) {
-		clearHeavyIn(set, false);
+		clearHeavyIn(set, clearSavedFrames);
 	}
 	for (auto &set : _searchShortcutSets) {
-		clearHeavyIn(set, false);
+		clearHeavyIn(set, clearSavedFrames);
 	}
 }
 

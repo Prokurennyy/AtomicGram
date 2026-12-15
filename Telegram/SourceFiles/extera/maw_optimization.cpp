@@ -1,6 +1,7 @@
 #include "extera/maw_optimization.h"
 
 #include "base/event_filter.h"
+#include "extera/exd_cats_on_composer.h"
 #include "extera/exd_md3.h"
 #include "extera/extera_config.h"
 #include "extera/maw_glass.h"
@@ -21,9 +22,13 @@
 #include "styles/style_settings.h"
 #include "styles/style_widgets.h"
 
+#include <QtCore/QCoreApplication>
+#include <QtCore/QPointer>
+#include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QMouseEvent>
+#include <QtNetwork/QNetworkAccessManager>
 #include <QtWidgets/QApplication>
 
 #ifdef Q_OS_WIN
@@ -73,6 +78,11 @@ void SyncVisualSystems() {
 	Maw::Glass::SyncMd3Palette();
 	Maw::Glass::InvalidateCache();
 	Maw::VideoBg::Reload();
+	if (AggressiveGcEnabled()) {
+		Maw::Glass::TrimMemory(true);
+		Maw::VideoBg::TrimMemory(true);
+		Extera::Cats::TrimMemory();
+	}
 	RepaintAllWindows();
 }
 
@@ -448,6 +458,10 @@ QString StatusSummary() {
 	return LoadLevelLabel(score) + u" · "_q + QString::number(score) + u"/100"_q;
 }
 
+bool AggressiveGcEnabled() {
+	return Extera::Bool(u"maw_opt_aggressive_gc"_q);
+}
+
 void ApplyProfile(int profileIndex) {
 	auto &cfg = Extera::Config::Instance();
 	switch (profileIndex) {
@@ -538,8 +552,9 @@ void ApplyProfile(int profileIndex) {
 }
 
 void ClearAllCaches(Window::SessionController *controller) {
-	Maw::Glass::InvalidateCache();
-	Maw::VideoBg::ClearCaches();
+	Maw::Glass::TrimMemory(true);
+	Maw::VideoBg::TrimMemory(true);
+	Extera::Cats::TrimMemory();
 	if (controller) {
 		controller->showToast(u"Кэши стекла, обоев и декодеров очищены"_q);
 	}
@@ -1040,3 +1055,16 @@ void BuildSectionContent(
 }
 
 } // namespace Maw::Optimization
+
+namespace Extera {
+
+QNetworkAccessManager *SharedNetworkManager() {
+	Q_ASSERT(QThread::currentThread() == qApp->thread());
+	static QPointer<QNetworkAccessManager> instance;
+	if (!instance) {
+		instance = new QNetworkAccessManager(qApp);
+	}
+	return instance.data();
+}
+
+} // namespace Extera

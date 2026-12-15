@@ -4977,6 +4977,14 @@ void HistoryInner::visibleAreaUpdated(int top, int bottom) {
 	if (_userpics.size() > kClearUserpicsAfter) {
 		_userpicsCache = std::move(_userpics);
 	}
+	// M4 (F25): these two userpic caches were never trimmed on scroll. Both
+	// are rebuilt on demand from peer data, so dropping them is transparent.
+	if (_hiddenSenderUserpics.size() > kClearUserpicsAfter) {
+		_hiddenSenderUserpics.clear();
+	}
+	if (_videoUserpics.size() > kClearUserpicsAfter) {
+		_videoUserpics.clear();
+	}
 
 	// Unload lottie animations.
 	const auto pages = kUnloadHeavyPartsPages;

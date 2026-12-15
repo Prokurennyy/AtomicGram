@@ -57,6 +57,8 @@ Result File::writeBlockAttempt(const QByteArray &block) {
 		}
 		return Result::Success();
 	}
+	LOG(("Export Error: Could not write to '%1': %2")
+		.arg(_path, _file->errorString()));
 	return error();
 }
 
@@ -69,6 +71,8 @@ Result File::reopen() {
 		if (_file->size() < _offset) {
 			return fatalError();
 		} else if (!_file->resize(_offset)) {
+			LOG(("Export Error: Could not resize '%1': %2")
+				.arg(_path, _file->errorString()));
 			return error();
 		}
 	} else if (_offset > 0) {
@@ -79,11 +83,18 @@ Result File::reopen() {
 	}
 	const auto info = QFileInfo(_path);
 	const auto dir = info.absoluteDir();
-	return (!dir.exists()
-		&& dir.mkpath(dir.absolutePath())
-		&& _file->open(QIODevice::Append))
-		? Result::Success()
-		: error();
+	if (!dir.exists() && !QDir().mkpath(dir.absolutePath())) {
+		LOG(("Export Error: Could not create directory '%1' for '%2'.")
+			.arg(dir.absolutePath(), _path));
+		return error();
+	}
+	_file.emplace(_path);
+	if (_file->open(QIODevice::Append)) {
+		return Result::Success();
+	}
+	LOG(("Export Error: Could not open '%1': %2")
+		.arg(_path, _file->errorString()));
+	return error();
 }
 
 Result File::error() const {

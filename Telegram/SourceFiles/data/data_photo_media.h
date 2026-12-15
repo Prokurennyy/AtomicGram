@@ -53,7 +53,10 @@ public:
 private:
 	struct PhotoImage {
 		std::unique_ptr<Image> data;
-		QByteArray bytes;
+		// M4 (F21): when the encoded bytes are redundant with a valid disk
+		// cache key they are dropped after decode and lazily regenerated
+		// from the decoded image by imageBytes() on save/copy/drag.
+		mutable QByteArray bytes;
 		PhotoSize goodFor = PhotoSize();
 	};
 

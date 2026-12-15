@@ -19,5 +19,6 @@ inline constexpr int kCount = 21;
 // Downloads real 720p MP4 video wallpaper to local cache and calls onDone(localMp4Path).
 // On error, calls onDone(QString()).
 void DownloadVideo(int index, Fn<void(QString)> onDone);
+void ClearThumbCache();
 
 } // namespace Maw::LiveWallpapers

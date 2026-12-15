@@ -17,6 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QDataStream>
 
+#include <algorithm>
+
 #include "extera/extera_plugins.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
@@ -2341,6 +2343,23 @@ bool Session::exteraIsDeleted(FullMsgId id) const {
 		+ u".bin"_q;
 }
 
+namespace {
+constexpr auto kExteraRawLimit = 15000;
+constexpr auto kExteraPeerCacheLimit = 8;
+
+template <typename Map>
+void TouchExteraPeer(Map &map, std::vector<PeerId> &lru, PeerId peerId) {
+	lru.erase(std::remove_if(lru.begin(), lru.end(), [&](PeerId peer) {
+		return peer.value == peerId.value;
+	}), lru.end());
+	lru.push_back(peerId);
+	while (lru.size() > kExteraPeerCacheLimit) {
+		map.erase(lru.front());
+		lru.erase(lru.begin());
+	}
+}
+} // namespace
+
 void Session::exteraRemember(
 		PeerId peerId,
 		MsgId id,
@@ -2348,7 +2367,7 @@ void Session::exteraRemember(
 	if (!Extera::SaveDeleted() || !IsServerMsgId(id)) {
 		return;
 	}
-	if (_exteraRaw.size() > 200000) {
+	while (_exteraRaw.size() > kExteraRawLimit) {
 		_exteraRaw.erase(_exteraRaw.begin());
 	}
 	auto buffer = mtpBuffer();
@@ -2359,6 +2378,7 @@ void Session::exteraRemember(
 }
 
 const std::map<MsgId, QByteArray> &Session::exteraDeletedFor(PeerId peerId) {
+	TouchExteraPeer(_exteraStored, _exteraStoredLru, peerId);
 	const auto i = _exteraStored.find(peerId);
 	if (i != end(_exteraStored)) {
 		return i->second;
@@ -2412,6 +2432,7 @@ void Session::exteraClearDeleted() {
 	}
 	_exteraDeleted.clear();
 	_exteraStored.clear();
+	_exteraStoredLru.clear();
 	QDir(cWorkingDir()
 		+ u"tdata/exd_deleted/"_q
 		+ QString::number(_session->userId().bare)).removeRecursively();
@@ -2435,6 +2456,7 @@ void Session::exteraClearDeleted() {
 }
 
 std::vector<std::pair<TimeId, QString>> Session::exdEditsFor(FullMsgId id) {
+	TouchExteraPeer(_exdEdits, _exdEditsLru, id.peer);
 	auto i = _exdEdits.find(id.peer);
 	if (i == end(_exdEdits)) {
 		auto &loaded = _exdEdits[id.peer];
@@ -2459,6 +2481,24 @@ std::vector<std::pair<TimeId, QString>> Session::exdEditsFor(FullMsgId id) {
 	return (j != end(i->second))
 		? j->second
 		: std::vector<std::pair<TimeId, QString>>();
+}
+
+void Session::trimExteraMemoryCaches(bool aggressive) {
+	const auto rawLimit = size_t(aggressive
+		? kExteraRawLimit / 4
+		: kExteraRawLimit / 2);
+	while (_exteraRaw.size() > rawLimit) {
+		_exteraRaw.erase(_exteraRaw.begin());
+	}
+	const auto peerKeep = aggressive ? 2 : 4;
+	while (_exteraStoredLru.size() > size_t(peerKeep)) {
+		_exteraStored.erase(_exteraStoredLru.front());
+		_exteraStoredLru.erase(_exteraStoredLru.begin());
+	}
+	while (_exdEditsLru.size() > size_t(peerKeep)) {
+		_exdEdits.erase(_exdEditsLru.front());
+		_exdEditsLru.erase(_exdEditsLru.begin());
+	}
 }
 
 [[nodiscard]] QString ExdGhostReadPath(not_null<Main::Session*> session) {

@@ -19,6 +19,7 @@ namespace Extera {
 namespace {
 
 constexpr auto kSaveDelay = crl::time(1000);
+constexpr auto kResolvedCacheLimit = 512;
 
 [[nodiscard]] const QJsonObject &Defaults() {
 	static const auto result = QJsonObject{
@@ -313,7 +314,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"maw_video_bg_dim"_q, 25 },
 		{ u"maw_video_bg_blur"_q, 0 },
 		{ u"maw_video_bg_speed"_q, 100 },
-		{ u"maw_video_bg_fps"_q, 30 },
+		{ u"maw_video_bg_fps"_q, 60 },
 		{ u"maw_video_bg_fit"_q, 0 },
 		{ u"maw_video_bg_zoom"_q, 100 },
 		{ u"maw_video_bg_tint"_q, 15 },
@@ -524,6 +525,9 @@ QJsonValue Config::value(const QString &key) const {
 			? *i
 			: Defaults().value(key);
 		cache.insert(key, res);
+		if (cache.size() > kResolvedCacheLimit) {
+			cache.erase(cache.constBegin());
+		}
 		return res;
 	}
 	const auto i = _values.constFind(key);
@@ -639,6 +643,10 @@ void Config::reset() {
 	for (const auto &key : keys) {
 		set(key, Defaults().value(key));
 	}
+}
+
+void Config::clearResolvedCache() {
+	ResolvedCache().clear();
 }
 
 void Config::saveNow() {

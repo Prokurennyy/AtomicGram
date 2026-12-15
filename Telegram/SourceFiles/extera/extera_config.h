@@ -31,6 +31,7 @@ public:
 	[[nodiscard]] QByteArray exportJson() const;
 	bool importJson(const QByteArray &data);
 	void reset();
+	void clearResolvedCache();
 	void saveNow();
 	void applyInstallChoice(const QStringList &paths);
 

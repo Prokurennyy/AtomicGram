@@ -25,8 +25,17 @@ public:
         Fn<QByteArray()> resolveOriginalBytes,
         Fn<QByteArray()> fallbackOriginalBytes);
 
+    // M4 (F27): keep the decoded WAV map bounded. Entries are evicted in
+    // least-recently-used order, so the currently used ringtone survives.
+    void trim();
+
 private:
+    static constexpr auto kMaxCacheSize = 24;
+
+    void touch(DocumentId id);
+
     base::flat_map<DocumentId, QByteArray> _cache;
+    std::vector<DocumentId> _recent;
 
 };
 

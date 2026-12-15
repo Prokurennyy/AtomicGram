@@ -4,6 +4,7 @@
 #include "extera/extera_config.h"
 #include "extera/extera_plugins.h"
 #include "extera/extera_plugins_ui.h"
+#include "extera/maw_optimization.h"
 #include "lang/lang_keys.h"
 #include "settings.h"
 #include "ui/layers/generic_box.h"
@@ -114,11 +115,6 @@ struct Settings {
 	bool agent = true;
 };
 
-[[nodiscard]] QNetworkAccessManager *Network() {
-	static const auto result = new QNetworkAccessManager(qApp);
-	return result;
-}
-
 [[nodiscard]] int ProviderIndexFor(const QString &prefix) {
 	return std::clamp(
 		Int(prefix + u"_provider"_q),
@@ -225,7 +221,7 @@ struct Settings {
 			});
 		}
 	}
-	return Network()->post(
+	return Extera::SharedNetworkManager()->post(
 		request,
 		QJsonDocument(body).toJson(QJsonDocument::Compact));
 }

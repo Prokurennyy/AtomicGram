@@ -1,6 +1,7 @@
 #include "extera/extera_update.h"
 #include "core/application.h"
 #include "extera/extera_config.h"
+#include "extera/maw_optimization.h"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -26,7 +27,7 @@
 namespace Extera::Update {
 namespace {
 
-constexpr auto kExteraBase = "0.6.9.12";
+constexpr auto kExteraBase = "0.6.9.13";
 constexpr auto kExteraBaseNumber = AppVersion;
 constexpr auto kExteraBuild = 0;
 constexpr auto kExteraSuffix = " beta";
@@ -36,7 +37,6 @@ constexpr auto kNetworkTimeoutMs = 60000;
 constexpr auto kMaxUpdateBytes = qint64(512) * 1024 * 1024;
 
 struct State {
-	QNetworkAccessManager *manager = nullptr;
 	QPointer<QNetworkReply> activeReply;
 	rpl::variable<bool> available = false;
 	QString version;
@@ -631,9 +631,6 @@ void Download(bool install) {
 	state.downloading = true;
 	state.progress = 0.;
 	SetStage(Stage::Downloading);
-	if (!state.manager) {
-		state.manager = new QNetworkAccessManager(qApp);
-	}
 
 	const auto folder = QDir::tempPath()
 		+ u"/MawGram/update/"_q
@@ -662,7 +659,7 @@ void Download(bool install) {
 	request.setAttribute(
 		QNetworkRequest::RedirectPolicyAttribute,
 		QNetworkRequest::NoLessSafeRedirectPolicy);
-	const auto reply = state.manager->get(request);
+	const auto reply = Extera::SharedNetworkManager()->get(request);
 	state.activeReply = reply;
 	QObject::connect(reply, &QNetworkReply::readyRead, [=] {
 		if (*writeError || !outFile->isOpen()) {
@@ -901,10 +898,6 @@ void Apply(const QJsonObject &object, Fn<void(CheckResult)> done) {
 }
 
 void Check(Fn<void(CheckResult)> done = nullptr) {
-	auto &state = Instance();
-	if (!state.manager) {
-		state.manager = new QNetworkAccessManager(qApp);
-	}
 	const auto beta = Extera::Bool(u"exd_update_beta"_q);
 	auto request = QNetworkRequest(QUrl(beta
 		? u"https://api.github.com/repos/mawwki/MawGram/releases?per_page=10"_q
@@ -912,7 +905,7 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 	request.setRawHeader("Accept", "application/vnd.github+json");
 	request.setRawHeader("User-Agent", "MawGram");
 	request.setTransferTimeout(30000);
-	const auto reply = state.manager->get(request);
+	const auto reply = Extera::SharedNetworkManager()->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {

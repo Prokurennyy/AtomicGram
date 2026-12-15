@@ -1,5 +1,7 @@
 #include "extera/maw_live_wallpapers.h"
 
+#include "extera/maw_optimization.h"
+
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QSaveFile>
@@ -11,6 +13,7 @@
 
 #include <array>
 #include <map>
+#include <memory>
 #include <set>
 
 namespace Maw::LiveWallpapers {
@@ -46,11 +49,6 @@ constexpr std::array<VideoItem, kCount> kItems = {{
 	{ "Зимний снег",     "Зима",     "28844" },
 	{ "Огонь и искры",   "Огонь",    "45676" },
 }};
-
-[[nodiscard]] QNetworkAccessManager &Net() {
-	static QNetworkAccessManager nam;
-	return nam;
-}
 
 [[nodiscard]] QString CacheDir() {
 	const auto dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
@@ -104,6 +102,9 @@ QImage Thumbnail(int index, Fn<void()> onReady) {
 	if (QFile::exists(cachePath)) {
 		QImage img(cachePath);
 		if (!img.isNull()) {
+			if (img.width() > 256 || img.height() > 144) {
+				img = img.scaled(256, 144, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+			}
 			gThumbs[index] = img;
 			return img;
 		}
@@ -115,7 +116,7 @@ QImage Thumbnail(int index, Fn<void()> onReady) {
 	QNetworkRequest req(QUrl(ThumbUrl(index)));
 	req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 	req.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0 MawGram/0.6.6"_q);
-	const auto reply = Net().get(req);
+	const auto reply = Extera::SharedNetworkManager()->get(req);
 	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 		gThumbLoading.erase(index);
 		if (reply->error() == QNetworkReply::NoError) {
@@ -125,6 +126,9 @@ QImage Thumbnail(int index, Fn<void()> onReady) {
 				QFile f(cachePath);
 				if (f.open(QIODevice::WriteOnly)) {
 					f.write(data);
+				}
+				if (img.width() > 256 || img.height() > 144) {
+					img = img.scaled(256, 144, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
 				}
 				gThumbs[index] = img;
 				if (onReady) {
@@ -155,25 +159,68 @@ void DownloadVideo(int index, Fn<void(QString)> onDone) {
 	if (alreadyRunning) {
 		return;
 	}
+	auto saveFile = std::make_shared<QSaveFile>(cachePath);
+	if (!saveFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		auto callbacks = std::move(inFlight[index]);
+		inFlight.erase(index);
+		for (auto &cb : callbacks) {
+			if (cb) cb(QString());
+		}
+		return;
+	}
+	auto totalBytes = std::make_shared<qint64>(0);
+	auto writeError = std::make_shared<bool>(false);
+	constexpr auto kChunkBytes = qint64(64) * 1024;
+	constexpr auto kMaxVideoBytes = qint64(80) * 1024 * 1024;
+
 	QNetworkRequest req(QUrl(VideoUrl(index)));
 	req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 	req.setTransferTimeout(60000);
 	req.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0 MawGram/0.6.9"_q);
-	const auto reply = Net().get(req);
-	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
-		QString savedPath;
-		if (reply->error() == QNetworkReply::NoError) {
-			const auto data = reply->readAll();
-			if (data.size() > 50000) {
-				QSaveFile f(cachePath);
-				if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-					if (f.write(data) == data.size() && f.commit()) {
-						savedPath = cachePath;
-					} else {
-						f.cancelWriting();
-					}
+	const auto reply = Extera::SharedNetworkManager()->get(req);
+
+	const auto drain = [=] {
+		while (reply->bytesAvailable() > 0) {
+			const auto chunk = reply->read(kChunkBytes);
+			if (chunk.isEmpty()) break;
+			*totalBytes += chunk.size();
+			if (*totalBytes > kMaxVideoBytes || saveFile->write(chunk) != chunk.size()) {
+				*writeError = true;
+				saveFile->cancelWriting();
+				if (reply->isRunning()) {
+					reply->abort();
 				}
+				return;
 			}
+		}
+	};
+
+	QObject::connect(reply, &QNetworkReply::readyRead, reply, [=] {
+		if (*writeError) return;
+		const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		if (status >= 400) {
+			*writeError = true;
+			reply->abort();
+			return;
+		}
+		drain();
+	});
+
+	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
+		const auto err = reply->error();
+		const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		if (err == QNetworkReply::NoError && !*writeError && status < 400) {
+			drain();
+		}
+		QString savedPath;
+		if (err == QNetworkReply::NoError
+			&& status < 400
+			&& !*writeError
+			&& *totalBytes > 50000
+			&& saveFile->commit()) {
+			savedPath = cachePath;
+		} else {
+			saveFile->cancelWriting();
 		}
 		reply->deleteLater();
 		auto callbacks = std::move(inFlight[index]);
@@ -184,6 +231,10 @@ void DownloadVideo(int index, Fn<void(QString)> onDone) {
 			}
 		}
 	});
+}
+
+void ClearThumbCache() {
+	gThumbs.clear();
 }
 
 } // namespace Maw::LiveWallpapers

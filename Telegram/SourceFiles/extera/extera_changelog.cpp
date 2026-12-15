@@ -9,6 +9,7 @@
 #include "extera/extera_config.h"
 #include "extera/exd_md3.h"
 #include "extera/extera_update.h"
+#include "extera/maw_optimization.h"
 #include "lang/lang_instance.h"
 #include "lang/lang_keys.h"
 #include "main/main_domain.h"
@@ -48,7 +49,6 @@ struct Release {
 };
 
 struct State {
-	QNetworkAccessManager *manager = nullptr;
 	std::vector<Release> releases;
 	std::vector<Fn<void()>> waiting;
 	bool loading = false;
@@ -120,15 +120,12 @@ void Load(Fn<void()> done) {
 		return;
 	}
 	state.loading = true;
-	if (!state.manager) {
-		state.manager = new QNetworkAccessManager(qApp);
-	}
 	auto request = QNetworkRequest(QUrl(
 		u"https://api.github.com/repos/metawka/MawGram/releases?per_page=%1"_q
 			.arg(kMaxReleases)));
 	request.setRawHeader("Accept", "application/vnd.github+json");
 	request.setRawHeader("User-Agent", "MawGram");
-	const auto reply = state.manager->get(request);
+	const auto reply = Extera::SharedNetworkManager()->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {

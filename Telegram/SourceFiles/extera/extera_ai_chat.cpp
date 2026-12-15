@@ -2,6 +2,7 @@
 #include "extera/exd_plugin_porter.h"
 
 #include "extera/extera_config.h"
+#include "extera/maw_optimization.h"
 #include "extera/maw_presets_store.h"
 #include "extera/maw_glass.h"
 #include "extera/maw_live_wallpapers.h"
@@ -13,6 +14,7 @@
 #include "history/history.h"
 #include "main/main_session.h"
 #include "window/themes/window_theme.h"
+#include "window/window_controller.h"
 #include "apiwrap.h"
 #include "api/api_sending.h"
 #include "data/data_peer.h"
@@ -26,6 +28,7 @@
 #include "window/window_adaptive.h"
 #include "window/window_columns.h"
 #include "ui/boxes/confirm_box.h"
+#include <algorithm>
 #include <set>
 #include <QtCore/QDir>
 #include <QtCore/QPointer>
@@ -69,6 +72,7 @@ const auto kModels = std::array{
 	u"gemini-2.5-pro"_q,
 	u"gemini-2.5-flash-lite"_q,
 };
+constexpr auto kMaxHistoryEntries = 200;
 
 struct Message {
 	bool user = false;
@@ -105,7 +109,8 @@ struct Message {
 
 struct State {
 	std::vector<Message> history;
-	QNetworkAccessManager *manager = nullptr;
+	// Number of trailing in-memory messages still mirrored on disk.
+	int diskBacked = 0;
 	QString partial;
 	bool waiting = false;
 	QString liveContext;
@@ -114,6 +119,20 @@ struct State {
 State &Chat() {
 	static auto result = State();
 	return result;
+}
+
+void BoundHistoryTo(size_t keep) {
+	auto &chat = Chat();
+	while (chat.history.size() > keep) {
+		chat.history.erase(chat.history.begin());
+		if (chat.diskBacked > 0) {
+			--chat.diskBacked;
+		}
+	}
+}
+
+void BoundHistory() {
+	BoundHistoryTo(kMaxHistoryEntries);
 }
 
 
@@ -406,15 +425,11 @@ constexpr auto kOpenCodeProvider = 12;
 					controller->showToast(u"Живые видеообои установлены!"_q);
 				};
 				if (isDirectFile) {
-					auto &chat = Chat();
-					if (!chat.manager) {
-						chat.manager = new QNetworkAccessManager(qApp);
-					}
 					controller->showToast(u"Скачиваю видеообои..."_q);
 					auto req = QNetworkRequest(url);
 					req.setTransferTimeout(45000);
 					req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-					const auto reply = chat.manager->get(req);
+					const auto reply = Extera::SharedNetworkManager()->get(req);
 					QObject::connect(reply, &QNetworkReply::finished, [=] {
 						reply->deleteLater();
 						if (reply->error() != QNetworkReply::NoError) {
@@ -441,29 +456,46 @@ constexpr auto kOpenCodeProvider = 12;
 					results.push_back(u"Скачиваю и устанавливаю видеообои по прямой ссылке"_q);
 				} else {
 					// YouTube / TikTok / Vimeo / any site via yt-dlp!
+					const auto winGuard = QPointer<QWidget>(controller->window().widget());
 					const auto runYtDlp = [=](const QString &ytBin) {
-						const auto outPath = dir + u"/yt_bg_"_q
-							+ QString::number(base::unixtime::now()) + u".mp4"_q;
-						controller->showToast(u"Скачиваю видео с YouTube/сайта (720p, 20 сек)..."_q);
+						const auto prefix = u"yt_bg_"_q + QString::number(base::unixtime::now());
+						const auto outTpl = dir + u"/"_q + prefix + u".%(ext)s"_q;
+						if (winGuard) {
+							controller->showToast(u"Скачиваю видео с YouTube/сайта..."_q);
+						}
 						const auto proc = new QProcess(qApp);
 						proc->setProcessChannelMode(QProcess::SeparateChannels);
-						const auto args = QStringList{
+						auto ffmpegBin = QStandardPaths::findExecutable(u"ffmpeg"_q);
+						if (ffmpegBin.isEmpty()) {
+							ffmpegBin = QStandardPaths::findExecutable(u"ffmpeg.exe"_q);
+						}
+						const auto bundledFfmpeg = cWorkingDir() + u"tdata/tools/ffmpeg.exe"_q;
+						if (ffmpegBin.isEmpty() && QFileInfo::exists(bundledFfmpeg)) {
+							ffmpegBin = bundledFfmpeg;
+						}
+						auto args = QStringList{
 							u"-f"_q,
-							u"bestvideo[height<=720][ext=mp4]/best[height<=720][ext=mp4]/best[ext=mp4]/best"_q,
-							u"--download-sections"_q,
-							u"*0:00-0:20"_q,
+							u"bestvideo[height<=720][vcodec^=avc1][ext=mp4]/bestvideo[height<=720][ext=mp4]/best[height<=720][ext=mp4]/best[ext=mp4]/best"_q,
 							u"--no-playlist"_q,
 							u"--force-overwrites"_q,
-							u"-o"_q,
-							outPath,
-							urlStr,
+							u"--no-part"_q,
+							u"--extractor-args"_q,
+							u"youtube:player_client=android_vr,tv,web"_q,
 						};
+						if (!ffmpegBin.isEmpty()) {
+							args << u"--ffmpeg-location"_q << QFileInfo(ffmpegBin).absolutePath()
+								 << u"--download-sections"_q << u"*0:00-0:20"_q;
+						}
+						args << u"-o"_q << outTpl << urlStr;
 						QObject::connect(
 							proc,
 							&QProcess::errorOccurred,
 							[=](QProcess::ProcessError) {
 								if (proc->state() == QProcess::NotRunning) {
 									proc->deleteLater();
+									if (winGuard) {
+										controller->showToast(u"Не удалось запустить yt-dlp"_q);
+									}
 								}
 							});
 						QObject::connect(
@@ -471,8 +503,17 @@ constexpr auto kOpenCodeProvider = 12;
 							QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
 							[=](int code, QProcess::ExitStatus status) {
 								proc->deleteLater();
-								if (status == QProcess::NormalExit && code == 0 && QFileInfo::exists(outPath)) {
-									applyDownloadedPath(outPath);
+								QString found;
+								for (const auto &fi : QDir(dir).entryInfoList(QStringList{ prefix + u".*"_q }, QDir::Files)) {
+									if (fi.size() > 4096) {
+										found = fi.absoluteFilePath();
+										break;
+									}
+								}
+								if (status == QProcess::NormalExit && code == 0 && !found.isEmpty()) {
+									applyDownloadedPath(found);
+								} else if (winGuard) {
+									controller->showToast(u"Не удалось скачать видео с YouTube"_q);
 								}
 							});
 						proc->start(ytBin, args);
@@ -490,17 +531,13 @@ constexpr auto kOpenCodeProvider = 12;
 					if (!ytBin.isEmpty()) {
 						runYtDlp(ytBin);
 					} else {
-						auto &chat = Chat();
-						if (!chat.manager) {
-							chat.manager = new QNetworkAccessManager(qApp);
-						}
 						QDir().mkpath(toolsDir);
 						controller->showToast(u"Загружаю yt-dlp для скачивания с YouTube..."_q);
 						auto req = QNetworkRequest(QUrl(
 							u"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"_q));
 						req.setTransferTimeout(60000);
 						req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-						const auto reply = chat.manager->get(req);
+						const auto reply = Extera::SharedNetworkManager()->get(req);
 						QObject::connect(reply, &QNetworkReply::finished, [=] {
 							reply->deleteLater();
 							if (reply->error() == QNetworkReply::NoError) {
@@ -734,9 +771,6 @@ void Request(
 			: String(u"ai_chat_llm_model"_q).trimmed();
 		if (bin.isEmpty()) {
 			// Fallback to OpenCode Zen API when local CLI is not installed.
-			if (!chat.manager) {
-				chat.manager = new QNetworkAccessManager(qApp);
-			}
 			auto zenModel = selectedModel;
 			if (zenModel.startsWith(u"opencode/"_q)) {
 				zenModel = zenModel.mid(9);
@@ -779,7 +813,7 @@ void Request(
 				{ u"messages"_q, allMessages },
 				{ u"temperature"_q, Int(u"ai_chat_temperature"_q) / 10. },
 			}).toJson(QJsonDocument::Compact);
-			const auto reply = chat.manager->post(req, body);
+			const auto reply = Extera::SharedNetworkManager()->post(req, body);
 			QObject::connect(reply, &QNetworkReply::finished, [=] {
 				reply->deleteLater();
 				const auto bytes = reply->readAll();
@@ -967,9 +1001,6 @@ void Request(
 			std::move(done));
 		return;
 	}
-	if (!chat.manager) {
-		chat.manager = new QNetworkAccessManager(qApp);
-	}
 	auto contents = QJsonArray();
 	auto messages = std::vector<Message>();
 	for (const auto &message : chat.history) {
@@ -1018,7 +1049,7 @@ void Request(
 			{ u"temperature"_q, Int(u"ai_chat_temperature"_q) / 10. },
 		} },
 	}).toJson(QJsonDocument::Compact);
-	const auto reply = chat.manager->post(request, body);
+	const auto reply = Extera::SharedNetworkManager()->post(request, body);
 	if (streaming) {
 		const auto buffer = std::make_shared<QByteArray>();
 		const auto text = std::make_shared<QString>();
@@ -1108,7 +1139,22 @@ void Request(
 
 void SaveHistory() {
 	auto list = QJsonArray();
-	for (const auto &message : Chat().history) {
+	const auto &memory = Chat().history;
+	if (!memory.empty()) {
+		// Older entries are intentionally kept on disk even though only a
+		// bounded tail is held in memory.
+		auto file = QFile(HistoryPath());
+		if (file.open(QIODevice::ReadOnly)) {
+			const auto existing = QJsonDocument::fromJson(file.readAll()).array();
+			const auto preserve = std::max<qsizetype>(
+				0,
+				existing.size() - qsizetype(Chat().diskBacked));
+			for (qsizetype i = 0; i < preserve; ++i) {
+				list.append(existing.at(i));
+			}
+		}
+	}
+	for (const auto &message : memory) {
 		list.push_back(QJsonObject{
 			{ u"user"_q, message.user },
 			{ u"error"_q, message.error },
@@ -1122,6 +1168,7 @@ void SaveHistory() {
 		const auto bytes = QJsonDocument(list).toJson(QJsonDocument::Compact);
 		if (file.write(bytes) == bytes.size()) {
 			file.commit();
+			Chat().diskBacked = int(memory.size());
 		} else {
 			file.cancelWriting();
 		}
@@ -1137,8 +1184,13 @@ void LoadHistory() {
 	if (!file.open(QIODevice::ReadOnly)) {
 		return;
 	}
-	for (const auto &entry : QJsonDocument::fromJson(file.readAll()).array()) {
-		const auto object = entry.toObject();
+	const auto array = QJsonDocument::fromJson(file.readAll()).array();
+	const auto first = std::max<qsizetype>(
+		0,
+		array.size() - qsizetype(kMaxHistoryEntries));
+	Chat().diskBacked = array.size() - first;
+	for (auto i = first; i < array.size(); ++i) {
+		const auto object = array.at(i).toObject();
 		Chat().history.push_back({
 			.user = object.value(u"user"_q).toBool(),
 			.error = object.value(u"error"_q).toBool(),
@@ -1149,6 +1201,11 @@ void LoadHistory() {
 }
 
 } // namespace
+
+void TrimAiChatMemory(bool aggressive) {
+	BoundHistoryTo(size_t(aggressive ? 20 : kMaxHistoryEntries / 2));
+	Config::Instance().clearResolvedCache();
+}
 
 void ShowKeyBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
@@ -1182,10 +1239,6 @@ void Transcribe(
 		const QByteArray &data,
 		const QString &mime,
 		Fn<void(QString text, bool ok)> done) {
-	auto &chat = Chat();
-	if (!chat.manager) {
-		chat.manager = new QNetworkAccessManager(qApp);
-	}
 	auto request = QNetworkRequest(QUrl(
 		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
 		+ ModelName()
@@ -1217,7 +1270,7 @@ void Transcribe(
 			{ u"temperature"_q, 0. },
 		} },
 	}).toJson(QJsonDocument::Compact);
-	const auto reply = chat.manager->post(request, body);
+	const auto reply = Extera::SharedNetworkManager()->post(request, body);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		const auto bytes = reply->readAll();
@@ -1337,13 +1390,9 @@ void RefreshOpenCodeModels(Fn<void()> done) {
 	const auto bin = FindOpenCodeBinary();
 
 	// 1) Fetch online free models from OpenCode Zen API
-	auto &chat = Chat();
-	if (!chat.manager) {
-		chat.manager = new QNetworkAccessManager(qApp);
-	}
 	auto req = QNetworkRequest(QUrl(u"https://opencode.ai/zen/v1/models"_q));
 	req.setTransferTimeout(8000);
-	const auto reply = chat.manager->get(req);
+	const auto reply = Extera::SharedNetworkManager()->get(req);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		if (reply->error() == QNetworkReply::NoError) {
@@ -1494,6 +1543,7 @@ void AiChatClear() {
 		return;
 	}
 	Chat().history.clear();
+	Chat().diskBacked = 0;
 	SaveHistory();
 	Updates().fire({});
 }
@@ -1524,6 +1574,7 @@ bool AiChatSend(
 	Chat().waiting = true;
 	Chat().partial = QString();
 	SaveHistory();
+	BoundHistory();
 	Updates().fire({});
 
 	const auto ctrlAlive = std::make_shared<bool>(true);
@@ -1570,6 +1621,7 @@ bool AiChatSend(
 				.date = base::unixtime::now(),
 			});
 			SaveHistory();
+			BoundHistory();
 			Updates().fire({});
 		}, [=](QString partial) {
 			Chat().partial = partial;

@@ -604,6 +604,7 @@ void Instance::fillFromCustomContent(
 	_pluralId = PluralCodeForCustom(absolutePath, relativePath);
 	_name = _nativeName = QString();
 	loadFromCustomContent(absolutePath, relativePath, content);
+	updatePluralRules();
 	updateChoosingStickerReplacement();
 
 	_idChanges.fire_copy(_id);
@@ -783,23 +784,27 @@ void Instance::applyValue(const QByteArray &key, const QByteArray &value) {
 }
 
 void Instance::updatePluralRules() {
-	if (LanguageIdOrDefault(_id).startsWith(u"ru"_q)) {
-		Extera::ApplyRussian([&](
-				const QByteArray &key,
-				const QByteArray &value) {
-			if (!_nonDefaultValues.contains(key)
-				|| key.startsWith("lng_exd_")
-				|| key.startsWith("lng_extera_")) {
-				applyValue(key, value);
-			}
-		});
-	}
 	if (_pluralId.isEmpty()) {
 		_pluralId = isCustom()
 			? PluralCodeForCustom(
 				_customFilePathAbsolute,
 				_customFilePathRelative)
 			: LanguageIdOrDefault(_id);
+	}
+	const auto isRussian = LanguageIdOrDefault(_id).startsWith(u"ru"_q)
+		|| baseId().startsWith(u"ru"_q)
+		|| _pluralId.startsWith(u"ru"_q);
+	if (isRussian) {
+		Extera::ApplyRussian([&](
+				const QByteArray &key,
+				const QByteArray &value) {
+			if (!_nonDefaultValues.contains(key)
+				|| key.startsWith("lng_exd_")
+				|| key.startsWith("lng_extera_")
+				|| key.startsWith("lng_maw_")) {
+				applyValue(key, value);
+			}
+		});
 	}
 	UpdatePluralRules(_pluralId);
 }

@@ -149,7 +149,8 @@ public:
 
 	void leaveToChildEvent(QEvent *e, QWidget *child) override;
 
-	void clearHeavyData();
+	// M4 (F23): pass clearSavedFrames = true on panel hide/close.
+	void clearHeavyData(bool clearSavedFrames = false);
 
 	[[nodiscard]] rpl::producer<uint64> setChosen() const;
 	[[nodiscard]] rpl::producer<> openSettingsRequests() const;

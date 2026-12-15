@@ -39,6 +39,10 @@ namespace {
 	return SinglePixKey(OptionsByArgs(args));
 }
 
+// A single image can accumulate many scaled/rounded/colorized variants.
+// Bound them and evict the least recently used on overflow.
+constexpr auto kMaxImageCacheEntries = 24;
+
 } // namespace
 
 } // namespace Images
@@ -88,6 +92,11 @@ QImage Image::original() const {
 	return _data;
 }
 
+void Image::clearCache() {
+	_cache.clear();
+	_cacheStamp = 0;
+}
+
 const QPixmap &Image::cached(
 		int w,
 		int h,
@@ -107,9 +116,23 @@ const QPixmap &Image::cached(
 	const auto size = outer.isEmpty() ? QSize(w, h) : outer * ratio;
 	const auto k = single ? SinglePixKey(args) : PixKey(w, h, args);
 	const auto i = _cache.find(k);
-	return (i != _cache.cend() && i->second.size() == size)
-		? i->second
-		: _cache.emplace_or_assign(k, prepare(w, h, args)).first->second;
+	if (i != _cache.cend() && i->second.pixmap.size() == size) {
+		i->second.stamp = ++_cacheStamp;
+		return i->second.pixmap;
+	}
+	auto pixmap = prepare(w, h, args);
+	if (_cache.size() >= kMaxImageCacheEntries) {
+		auto oldest = _cache.begin();
+		for (auto it = _cache.begin(); it != _cache.end(); ++it) {
+			if (it->second.stamp < oldest->second.stamp) {
+				oldest = it;
+			}
+		}
+		_cache.erase(oldest);
+	}
+	return _cache.emplace_or_assign(
+		k,
+		CachedPixmap{ std::move(pixmap), ++_cacheStamp }).first->second.pixmap;
 }
 
 QPixmap Image::prepare(int w, int h, const Images::PrepareArgs &args) const {

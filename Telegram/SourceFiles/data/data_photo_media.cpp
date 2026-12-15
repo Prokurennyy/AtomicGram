@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/platform_file_utilities.h"
 #include "storage/file_download.h"
 
+#include <QtCore/QBuffer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 
@@ -57,7 +58,26 @@ Image *PhotoMedia::image(PhotoSize size) const {
 }
 
 QByteArray PhotoMedia::imageBytes(PhotoSize size) const {
-	if (const auto resolved = resolveLoadedImage(size)) {
+	const auto resolved = resolveLoadedImage(size);
+	if (!resolved) {
+		return QByteArray();
+	}
+	if (!resolved->bytes.isEmpty()) {
+		return resolved->bytes;
+	}
+	// M4 (F21): the encoded bytes were dropped after decode because a valid
+	// disk cache key made them redundant. Regenerate them transparently from
+	// the decoded image so save/copy/drag/export keep working unchanged.
+	const auto image = resolved->data
+		? resolved->data->original()
+		: QImage();
+	if (image.isNull()) {
+		return QByteArray();
+	}
+	auto result = QByteArray();
+	auto buffer = QBuffer(&result);
+	if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG")) {
+		resolved->bytes = std::move(result);
 		return resolved->bytes;
 	}
 	return QByteArray();
@@ -110,9 +130,13 @@ void PhotoMedia::set(
 			Qt::KeepAspectRatio,
 			Qt::SmoothTransformation);
 	}
+	// M4 (F21): with a valid disk cache key the raw encoded bytes duplicate
+	// what is already stored on disk, so don't keep them in RAM after decode.
+	// imageBytes() regenerates them on demand from the decoded image.
+	const auto reloadable = bool(_owner->location(size).file().cacheKey());
 	_images[index] = PhotoImage{
 		.data = std::make_unique<Image>(std::move(image)),
-		.bytes = std::move(bytes),
+		.bytes = reloadable ? QByteArray() : std::move(bytes),
 		.goodFor = goodFor,
 	};
 	_owner->session().notifyDownloaderTaskFinished();

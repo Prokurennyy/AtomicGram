@@ -268,16 +268,25 @@ void PanelController::showError(const OutputErrorState &error) {
 }
 
 void PanelController::showCriticalError(const QString &text) {
+	const auto padding = style::margins(
+		st::exportHeaderPadding.left(),
+		st::exportPanelSize.height() / 4,
+		st::exportHeaderPadding.right(),
+		0);
 	auto container = base::make_unique_q<Ui::PaddingWrap<Ui::FlatLabel>>(
 		_panel.get(),
 		object_ptr<Ui::FlatLabel>(
 			_panel.get(),
 			text,
 			st::exportErrorLabel),
-		style::margins(0, st::exportPanelSize.height() / 4, 0, 0));
+		padding);
+	container->entity()->setBreakEverywhere(true);
 	container->widthValue(
-	) | rpl::on_next([label = container->entity()](int width) {
-		label->resize(width, label->height());
+	) | rpl::on_next([label = container->entity(), padding](int width) {
+		const auto available = width - padding.left() - padding.right();
+		if (available > 0) {
+			label->resizeToWidth(available);
+		}
 	}, container->lifetime());
 
 	_panel->showInner(std::move(container));

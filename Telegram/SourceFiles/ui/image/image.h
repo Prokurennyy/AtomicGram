@@ -36,6 +36,10 @@ public:
 
 	[[nodiscard]] QImage original() const;
 
+	// Drop all derived pixmaps. They are regenerated from _data on demand,
+	// so disk-backed images keep working after a trim.
+	void clearCache();
+
 	[[nodiscard]] const QPixmap &pix(
 			QSize size,
 			const Images::PrepareArgs &args = {}) const {
@@ -88,6 +92,11 @@ public:
 	}
 
 private:
+	struct CachedPixmap {
+		QPixmap pixmap;
+		uint64 stamp = 0;
+	};
+
 	[[nodiscard]] QPixmap prepare(
 		int w,
 		int h,
@@ -99,6 +108,7 @@ private:
 		bool single) const;
 
 	const QImage _data;
-	mutable base::flat_map<uint64, QPixmap> _cache;
+	mutable base::flat_map<uint64, CachedPixmap> _cache;
+	mutable uint64 _cacheStamp = 0;
 
 };

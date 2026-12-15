@@ -240,7 +240,14 @@ void ValidateUserpicCache(
 				cp.setCompositionMode(QPainter::CompositionMode_DestinationIn);
 				cp.drawImage(0, 0, it->second);
 			} else {
-				QImage mask(full, QImage::Format_ARGB32_Premultiplied);
+				// The shape itself rotates every frame, so its pixels must be
+				// redrawn, but the QImage can be reused at the needed size
+				// instead of being reallocated for every avatar on every tick.
+				static QImage mask;
+				if (mask.size() != full
+					|| mask.format() != QImage::Format_ARGB32_Premultiplied) {
+					mask = QImage(full, QImage::Format_ARGB32_Premultiplied);
+				}
 				mask.fill(Qt::transparent);
 				{
 					QPainter mp(&mask);

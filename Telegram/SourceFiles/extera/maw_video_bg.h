@@ -55,6 +55,7 @@ void SetActivePeer(uint64 peerId);
 
 void Reload();
 void ClearCaches();
+void TrimMemory(bool aggressive);
 [[nodiscard]] int ActiveVideoSlotCount();
 
 bool Paint(

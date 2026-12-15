@@ -2,6 +2,9 @@
 
 #include "base/event_filter.h"
 #include "base/unixtime.h"
+#include "core/application.h"
+#include "core/core_settings.h"
+#include "mtproto/mtproto_proxy_data.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "dialogs/dialogs_indexed_list.h"
@@ -11,6 +14,7 @@
 #include "extera/maw_glass.h"
 #include "extera/maw_live_wallpapers.h"
 #include "extera/maw_motion.h"
+#include "extera/maw_optimization.h"
 #include "history/history.h"
 #include "main/main_session.h"
 #include "settings.h"
@@ -95,8 +99,12 @@ constexpr auto kTargetStaleFrames = uint64_t(90);
 constexpr auto kSlotKeepAlive = crl::time(2000);
 constexpr auto kVideoIdleTimeout = crl::time(7000);
 constexpr auto kMaxConcurrentVideoSlots = size_t(2);
-constexpr auto kMaxImageCacheEntries = size_t(4);
-constexpr auto kMaxProcessedImageEntries = size_t(6);
+constexpr auto kMaxImageCacheEntries = size_t(2);
+constexpr auto kMaxProcessedImageEntries = size_t(2);
+constexpr auto kMaxThumbCacheEntries = size_t(24);
+constexpr auto kDownloadChunkBytes = qint64(64) * 1024;
+constexpr auto kMaxDirectDownloadBytes = qint64(80) * 1024 * 1024;
+constexpr auto kMaxYtDlpBytes = qint64(64) * 1024 * 1024;
 
 const auto kKeyLibrary = u"maw_wallpapers_library"_q;
 const auto kKeyActiveId = u"maw_wallpapers_active_id"_q;
@@ -562,9 +570,13 @@ void RepaintAllTopWindows() {
 	}
 }
 
-[[nodiscard]] QNetworkAccessManager &SharedNet() {
-	static QNetworkAccessManager nam;
-	return nam;
+[[nodiscard]] bool HasVisibleTopWindow() {
+	for (const auto top : QApplication::topLevelWidgets()) {
+		if (top && top->isVisible() && !top->isMinimized()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // ============================================================================
@@ -595,6 +607,7 @@ public:
 	}
 
 	~VideoSlot() {
+		_alive->store(false);
 		stopThread();
 	}
 
@@ -602,9 +615,17 @@ public:
 	[[nodiscard]] crl::time lastUsedAt() const { return _lastUsedAt; }
 	[[nodiscard]] bool failed() const { return _failed.load(); }
 	[[nodiscard]] bool running() const { return _running.load(); }
+	[[nodiscard]] bool isPaused() const { return _pausedAtomic.load(); }
 
 	void touch() {
 		_lastUsedAt = crl::now();
+	}
+
+	void releaseDecoder() {
+		stopThread();
+		QMutexLocker lock(&_mutex);
+		_processedSlots[0].image = QImage();
+		_processedSlots[1].image = QImage();
 	}
 
 	void invalidateProcessed() {
@@ -623,6 +644,12 @@ public:
 			bool forceBlur,
 			const QWidget *widget) {
 		touch();
+		if (!_running.load() && !_failed.load()) {
+			updatePlaybackParamsOnMain();
+			if (!_pausedAtomic.load()) {
+				startThread();
+			}
+		}
 		QImage frame;
 		uint64_t seq = 0;
 		if (blurPx > 0 || sat != 100 || flipH) {
@@ -641,13 +668,7 @@ public:
 	}
 
 	void updatePlaybackParamsOnMain() {
-		auto hasVisibleWindow = false;
-		for (const auto top : QApplication::topLevelWidgets()) {
-			if (top && top->isVisible() && !top->isMinimized()) {
-				hasVisibleWindow = true;
-				break;
-			}
-		}
+		const auto hasVisibleWindow = HasVisibleTopWindow();
 		const auto paused = !hasVisibleWindow
 			|| ((crl::now() - _lastUsedAt) > crl::time(1600))
 			|| ((PauseWhenInactive() || Extera::Bool(u"maw_opt_pause_bg"_q))
@@ -684,6 +705,9 @@ private:
 	}
 
 	void startThread() {
+		if (_thread.joinable()) {
+			_thread.join();
+		}
 		_failed.store(false);
 		_stopFlag.store(false);
 		_running.store(true);
@@ -748,7 +772,11 @@ private:
 			_running.store(false);
 			return;
 		}
-		res.codec->thread_count = (_liteMode || _aggressiveGc) ? 1 : 2;
+		res.codec->thread_count = _liteMode
+			? 1
+			: (_aggressiveGc
+				? 2
+				: std::clamp(int(std::thread::hardware_concurrency()), 2, 4));
 		if (avcodec_open2(res.codec, decoder, nullptr) < 0) {
 			_failed.store(true);
 			_running.store(false);
@@ -783,7 +811,7 @@ private:
 		} else if (stream->r_frame_rate.num > 0 && stream->r_frame_rate.den > 0) {
 			sourceFps = av_q2d(stream->r_frame_rate);
 		}
-		sourceFps = std::clamp(sourceFps, 10.0, 60.0);
+		sourceFps = std::clamp(sourceFps, 10.0, 120.0);
 
 		const auto tb = stream->time_base;
 		const auto seekToStart = [&] {
@@ -807,11 +835,17 @@ private:
 
 		auto lastTick = std::chrono::steady_clock::now();
 		int eofStreak = 0;
+		QImage decodeBuf[2];
+		int decodeBufIdx = 0;
 
 		while (!_stopFlag.load()) {
 			if (_pausedAtomic.load()) {
 				if (!_pauseCheckPending.exchange(true)) {
-					crl::on_main([this, gen] {
+					const auto alive = _alive;
+					crl::on_main([this, alive, gen] {
+						if (!alive->load()) {
+							return;
+						}
 						_pauseCheckPending.store(false);
 						if (_generation.load() == gen && !_stopFlag.load()) {
 							updatePlaybackParamsOnMain();
@@ -882,7 +916,15 @@ private:
 					continue;
 				}
 
-				QImage img(outW, outH, QImage::Format_ARGB32_Premultiplied);
+				auto &buf = decodeBuf[decodeBufIdx];
+				decodeBufIdx ^= 1;
+				if (buf.width() != outW
+					|| buf.height() != outH
+					|| buf.format() != QImage::Format_ARGB32_Premultiplied
+					|| !buf.isDetached()) {
+					buf = QImage(outW, outH, QImage::Format_ARGB32_Premultiplied);
+				}
+				QImage img = buf;
 				uint8_t *dstData[4] = { img.bits(), nullptr, nullptr, nullptr };
 				int dstLinesize[4] = { int(img.bytesPerLine()), 0, 0, 0 };
 				sws_scale(res.sws, res.frame->data, res.frame->linesize, 0, fh, dstData, dstLinesize);
@@ -919,10 +961,18 @@ private:
 				}
 
 				if (!_repaintPending.exchange(true)) {
-					crl::on_main([this, gen] {
+					const auto alive = _alive;
+					crl::on_main([this, alive, gen] {
+						if (!alive->load()) {
+							return;
+						}
 						_repaintPending.store(false);
 						if (_generation.load() == gen && !_stopFlag.load()) {
-							updatePlaybackParamsOnMain();
+							const auto nowMain = crl::now();
+							if ((nowMain - _lastParamsCheckAt) >= 400) {
+								_lastParamsCheckAt = nowMain;
+								updatePlaybackParamsOnMain();
+							}
 							repaintTargets();
 						}
 					});
@@ -1048,8 +1098,10 @@ private:
 	std::atomic<bool> _pauseCheckPending = false;
 	std::atomic<bool> _pausedAtomic = false;
 	std::atomic<int> _speedPercent = 100;
-	std::atomic<int> _targetFps = 30;
+	std::atomic<int> _targetFps = 60;
 	std::atomic<uint64_t> _generation = 0;
+	crl::time _lastParamsCheckAt = 0;
+	std::shared_ptr<std::atomic<bool>> _alive = std::make_shared<std::atomic<bool>>(true);
 
 	std::atomic<int> _slotBlur[2] = { 0, 0 };
 	std::atomic<int> _slotSat[2] = { 100, 100 };
@@ -1093,6 +1145,7 @@ public:
 		_loaded = false;
 		ensureLoaded();
 		_videoSlots.clear();
+		_imageCache.clear();
 		_processedImageCache.clear();
 		_libraryChanges.fire({});
 		Maw::Glass::InvalidateCache();
@@ -1104,8 +1157,45 @@ public:
 		_imageCache.clear();
 		_processedImageCache.clear();
 		_thumbs.clear();
+		Maw::LiveWallpapers::ClearThumbCache();
 		Maw::Glass::InvalidateCache();
 		RepaintAllTopWindows();
+	}
+
+	void trimMemory(bool aggressive) {
+		_processedImageCache.clear();
+		_imageCache.clear();
+		if (aggressive) {
+			_thumbs.clear();
+			Maw::LiveWallpapers::ClearThumbCache();
+		}
+		const auto now = crl::now();
+		const auto hasVisibleWindow = HasVisibleTopWindow();
+		if (!hasVisibleWindow) {
+			_videoSlots.clear();
+		} else {
+			const auto idleLimit = aggressive
+				? crl::time(1600)
+				: kVideoIdleTimeout;
+			_videoSlots.erase(
+				std::remove_if(_videoSlots.begin(), _videoSlots.end(), [&](const auto &slot) {
+					return (now - slot->lastUsedAt()) > idleLimit;
+				}),
+				_videoSlots.end());
+			if (aggressive) {
+				for (auto &slot : _videoSlots) {
+					slot->updatePlaybackParamsOnMain();
+					if (slot->isPaused()) {
+						slot->releaseDecoder();
+					} else {
+						slot->invalidateProcessed();
+					}
+				}
+			}
+		}
+		if (_videoSlots.empty() && _gcTimer.isActive()) {
+			_gcTimer.stop();
+		}
 	}
 
 	[[nodiscard]] int activeVideoSlotCount() const {
@@ -1216,6 +1306,19 @@ public:
 		return _dlChanges.events();
 	}
 
+	void cacheThumb(const QString &id, const QImage &img) {
+		if (img.isNull()) {
+			return;
+		}
+		const auto cap = Extera::Bool(u"maw_opt_aggressive_gc"_q)
+			? size_t(12)
+			: kMaxThumbCacheEntries;
+		while (_thumbs.size() >= cap && !_thumbs.empty()) {
+			_thumbs.erase(_thumbs.begin());
+		}
+		_thumbs[id] = img;
+	}
+
 	[[nodiscard]] QImage thumbnailFor(const QString &itemId) {
 		ensureLoaded();
 		if (const auto it = _thumbs.find(itemId); it != _thumbs.end()) {
@@ -1228,7 +1331,7 @@ public:
 		if (!item->thumbPath.isEmpty() && QFileInfo::exists(item->thumbPath)) {
 			QImage img(item->thumbPath);
 			if (!img.isNull()) {
-				_thumbs[itemId] = img;
+				cacheThumb(itemId, img);
 				return img;
 			}
 		}
@@ -1250,7 +1353,7 @@ public:
 				saveToConfig();
 				QImage img(generated);
 				if (!img.isNull()) {
-					_thumbs[itemId] = img;
+					cacheThumb(itemId, img);
 					return img;
 				}
 			}
@@ -1308,7 +1411,7 @@ public:
 		if (!item.thumbPath.isEmpty()) {
 			QImage thumb(item.thumbPath);
 			if (!thumb.isNull()) {
-				_thumbs[item.id] = thumb;
+				cacheThumb(item.id, thumb);
 			}
 		}
 		saveToConfig();
@@ -1513,6 +1616,10 @@ public:
 
 	void cancelDownload() {
 		++_dlGen;
+		if (_cancelSave) {
+			const auto cancel = base::take(_cancelSave);
+			cancel();
+		}
 		if (_activeProc) {
 			_activeProc->disconnect();
 			_activeProc->kill();
@@ -1582,7 +1689,7 @@ public:
 					u"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v="_q
 					+ ytId + u"&format=json"_q));
 				oeReq.setTransferTimeout(10000);
-				const auto oeReply = SharedNet().get(oeReq);
+				const auto oeReply = Extera::SharedNetworkManager()->get(oeReq);
 				QObject::connect(oeReply, &QNetworkReply::finished, oeReply, [=] {
 					if (oeReply->error() == QNetworkReply::NoError && _dlGen == gen) {
 						const auto doc = QJsonDocument::fromJson(oeReply->readAll());
@@ -1599,7 +1706,7 @@ public:
 			QNetworkRequest thReq(QUrl(
 				u"https://i.ytimg.com/vi/"_q + ytId + u"/hqdefault.jpg"_q));
 			thReq.setTransferTimeout(12000);
-			const auto thReply = SharedNet().get(thReq);
+			const auto thReply = Extera::SharedNetworkManager()->get(thReq);
 			QObject::connect(thReply, &QNetworkReply::finished, thReply, [=] {
 				if (thReply->error() == QNetworkReply::NoError && _dlGen == gen) {
 					QImage img;
@@ -1687,8 +1794,83 @@ public:
 				QNetworkRequest::NoLessSafeRedirectPolicy);
 			req.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0 MawGram"_q);
 
-			const auto reply = SharedNet().get(req);
+			const auto reply = Extera::SharedNetworkManager()->get(req);
 			_activeReply = reply;
+
+			auto outPath = std::make_shared<QString>();
+			auto saveFile = std::make_shared<std::unique_ptr<QSaveFile>>();
+			auto totalBytes = std::make_shared<qint64>(0);
+			auto writeError = std::make_shared<bool>(false);
+
+			_cancelSave = [saveFile, writeError] {
+				*writeError = true;
+				if (*saveFile) {
+					(*saveFile)->cancelWriting();
+					saveFile->reset();
+				}
+			};
+
+			const auto ensureOpened = [=]() -> bool {
+				if (*saveFile) {
+					return (*saveFile)->isOpen();
+				}
+				auto ext = QFileInfo(reply->url().path()).suffix().toLower();
+				if (ext.isEmpty()) {
+					ext = QFileInfo(parsedUrl.path()).suffix().toLower();
+				}
+				if (ext.isEmpty()) {
+					const auto ct = reply->header(
+						QNetworkRequest::ContentTypeHeader).toString().toLower();
+					if (ct.contains(u"png"_q)) ext = u"png"_q;
+					else if (ct.contains(u"jpeg"_q) || ct.contains(u"jpg"_q)) ext = u"jpg"_q;
+					else if (ct.contains(u"webp"_q)) ext = u"webp"_q;
+					else if (ct.contains(u"gif"_q)) ext = u"gif"_q;
+					else if (ct.contains(u"webm"_q)) ext = u"webm"_q;
+					else ext = u"mp4"_q;
+				}
+				*outPath = WallpapersDir() + u"/"_q + MakeUniqueId(u"url"_q) + u"."_q + ext;
+				auto file = std::make_unique<QSaveFile>(*outPath);
+				if (!file->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+					*writeError = true;
+					return false;
+				}
+				*saveFile = std::move(file);
+				return true;
+			};
+
+			const auto drainReply = [=] {
+				while (reply->bytesAvailable() > 0) {
+					const auto chunk = reply->read(kDownloadChunkBytes);
+					if (chunk.isEmpty()) {
+						break;
+					}
+					*totalBytes += chunk.size();
+					if (*totalBytes > kMaxDirectDownloadBytes
+						|| !ensureOpened()
+						|| (*saveFile)->write(chunk) != chunk.size()) {
+						*writeError = true;
+						if (*saveFile) {
+							(*saveFile)->cancelWriting();
+						}
+						if (reply->isRunning()) {
+							reply->abort();
+						}
+						return;
+					}
+				}
+			};
+
+			QObject::connect(reply, &QNetworkReply::readyRead, reply, [=] {
+				if (_dlGen != gen || *writeError) return;
+				const auto status = reply->attribute(
+					QNetworkRequest::HttpStatusCodeAttribute).toInt();
+				if (status >= 400) {
+					*writeError = true;
+					reply->abort();
+					return;
+				}
+				drainReply();
+			});
 
 			QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [=](qint64 recv, qint64 total) {
 				if (_dlGen != gen) return;
@@ -1707,39 +1889,42 @@ public:
 			QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 				if (_activeReply == reply) {
 					_activeReply = nullptr;
+					_cancelSave = nullptr;
 				}
 				const auto err = reply->error();
 				const auto errStr = reply->errorString();
-				const auto contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLower();
-				const auto data = reply->read(80 * 1024 * 1024);
+				const auto status = reply->attribute(
+					QNetworkRequest::HttpStatusCodeAttribute).toInt();
+				if (_dlGen == gen && err == QNetworkReply::NoError && !*writeError && status < 400) {
+					drainReply();
+				}
 				reply->deleteLater();
 
-				if (_dlGen != gen) return;
-				if (err != QNetworkReply::NoError || data.size() < 1024) {
+				if (_dlGen != gen) {
+					if (*saveFile) {
+						(*saveFile)->cancelWriting();
+						saveFile->reset();
+					}
+					return;
+				}
+				if (err != QNetworkReply::NoError || status >= 400 || *writeError || *totalBytes < 1024 || !*saveFile) {
+					if (*saveFile) {
+						(*saveFile)->cancelWriting();
+						saveFile->reset();
+					}
 					finishError(u"Ошибка загрузки: "_q + (errStr.isEmpty() ? u"файл недоступен"_q : errStr));
 					return;
 				}
-				auto ext = QFileInfo(parsedUrl.path()).suffix().toLower();
-				if (ext.isEmpty()) {
-					if (contentType.contains(u"png"_q)) ext = u"png"_q;
-					else if (contentType.contains(u"jpeg"_q) || contentType.contains(u"jpg"_q)) ext = u"jpg"_q;
-					else if (contentType.contains(u"webp"_q)) ext = u"webp"_q;
-					else if (contentType.contains(u"gif"_q)) ext = u"gif"_q;
-					else if (contentType.contains(u"webm"_q)) ext = u"webm"_q;
-					else ext = u"mp4"_q;
-				}
-				const auto outPath = WallpapersDir() + u"/"_q + MakeUniqueId(u"url"_q) + u"."_q + ext;
-				QSaveFile f(outPath);
-				if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)
-					|| f.write(data) != data.size()
-					|| !f.commit()) {
-					f.cancelWriting();
+				if (!(*saveFile)->commit()) {
+					(*saveFile)->cancelWriting();
+					saveFile->reset();
 					finishError(u"Не удалось сохранить файл на диск"_q);
 					return;
 				}
-				const auto isImg = IsStaticImageFile(outPath);
+				saveFile->reset();
+				const auto isImg = IsStaticImageFile(*outPath);
 				finishSuccess(
-					outPath,
+					*outPath,
 					isImg ? MediaKind::Image : MediaKind::Video,
 					0,
 					0);
@@ -1785,6 +1970,27 @@ public:
 				 << u"--no-part"_q
 				 << u"--newline"_q
 				 << u"--progress"_q;
+			if (fallbackLowRes) {
+				args << u"--extractor-args"_q << u"youtube:player_client=android_vr,tv,web"_q;
+			}
+			if (Core::IsAppLaunched()) {
+				const auto &ps = Core::App().settings().proxy();
+				if (ps.isEnabled()) {
+					const auto &sel = ps.selected();
+					if ((sel.type == MTP::ProxyData::Type::Socks5
+						|| sel.type == MTP::ProxyData::Type::Http)
+						&& !sel.host.isEmpty() && sel.port > 0) {
+						const auto scheme = (sel.type == MTP::ProxyData::Type::Socks5)
+							? u"socks5://"_q
+							: u"http://"_q;
+						const auto auth = sel.user.isEmpty()
+							? QString()
+							: (sel.user + u":"_q + sel.password + u"@"_q);
+						args << u"--proxy"_q
+							 << (scheme + auth + sel.host + u":"_q + QString::number(sel.port));
+					}
+				}
+			}
 
 			bool trimmedByYtDlp = false;
 			if (hasFfmpeg && durationSec > 0) {
@@ -1794,7 +2000,7 @@ public:
 					 << (u"*"_q + FormatSeconds(urlStartSec) + u"-"_q + FormatSeconds(endSec));
 				trimmedByYtDlp = true;
 			} else if (!fallbackLowRes) {
-				args << u"--max-filesize"_q << u"90M"_q;
+				args << u"--max-filesize"_q << u"150M"_q;
 			}
 
 			args << u"-o"_q << outTemplate << urlStr;
@@ -1883,11 +2089,16 @@ public:
 						QFile::remove(fi.absoluteFilePath());
 					}
 
-					const auto errLower = stderrBuf->toLower();
+					const auto errLower = (*stderrBuf + u"\n"_q + *stdoutBuf).toLower();
 					if (!fallbackLowRes
 						&& (errLower.contains(u"filesize"_q)
 							|| errLower.contains(u"larger than"_q)
-							|| errLower.contains(u"requested format"_q))) {
+							|| errLower.contains(u"requested format"_q)
+							|| errLower.contains(u"nsig"_q)
+							|| errLower.contains(u"403"_q)
+							|| errLower.contains(u"sign in"_q)
+							|| errLower.contains(u"bot"_q)
+							|| code == 0)) {
 						(*runYtDlp)(ytBin, true);
 						return;
 					}
@@ -1927,14 +2138,58 @@ public:
 		_dlStatus.progress = 0.;
 		_dlChanges.fire_copy(_dlStatus);
 
+		auto saveFile = std::make_shared<QSaveFile>(bundledYt);
+		if (!saveFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+			finishError(u"Не удалось создать файл для загрузки yt-dlp"_q);
+			return;
+		}
+		auto totalBytes = std::make_shared<qint64>(0);
+		auto writeError = std::make_shared<bool>(false);
+
 		QNetworkRequest req(QUrl(
 			u"https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"_q));
 		req.setTransferTimeout(90000);
 		req.setAttribute(
 			QNetworkRequest::RedirectPolicyAttribute,
 			QNetworkRequest::NoLessSafeRedirectPolicy);
-		const auto reply = SharedNet().get(req);
+		const auto reply = Extera::SharedNetworkManager()->get(req);
 		_activeReply = reply;
+
+		_cancelSave = [saveFile, writeError] {
+			*writeError = true;
+			saveFile->cancelWriting();
+		};
+
+		const auto drainYt = [=] {
+			while (reply->bytesAvailable() > 0) {
+				const auto chunk = reply->read(kDownloadChunkBytes);
+				if (chunk.isEmpty()) {
+					break;
+				}
+				*totalBytes += chunk.size();
+				if (*totalBytes > kMaxYtDlpBytes
+					|| saveFile->write(chunk) != chunk.size()) {
+					*writeError = true;
+					saveFile->cancelWriting();
+					if (reply->isRunning()) {
+						reply->abort();
+					}
+					return;
+				}
+			}
+		};
+
+		QObject::connect(reply, &QNetworkReply::readyRead, reply, [=] {
+			if (_dlGen != gen || *writeError) return;
+			const auto status = reply->attribute(
+				QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			if (status >= 400) {
+				*writeError = true;
+				reply->abort();
+				return;
+			}
+			drainYt();
+		});
 
 		QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [=](qint64 recv, qint64 total) {
 			if (_dlGen != gen) return;
@@ -1949,22 +2204,28 @@ public:
 		QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 			if (_activeReply == reply) {
 				_activeReply = nullptr;
+				_cancelSave = nullptr;
 			}
 			const auto err = reply->error();
-			const auto data = reply->readAll();
-			reply->deleteLater();
-			if (_dlGen != gen) return;
-
-			if (err == QNetworkReply::NoError && data.size() > 500000) {
-				QSaveFile f(bundledYt);
-				if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)
-					&& f.write(data) == data.size()
-					&& f.commit()) {
-					(*runYtDlp)(bundledYt, false);
-					return;
-				}
-				f.cancelWriting();
+			const auto status = reply->attribute(
+				QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			if (_dlGen == gen && err == QNetworkReply::NoError && !*writeError && status < 400) {
+				drainYt();
 			}
+			reply->deleteLater();
+			if (_dlGen != gen) {
+				saveFile->cancelWriting();
+				return;
+			}
+			if (err == QNetworkReply::NoError
+				&& status < 400
+				&& !*writeError
+				&& *totalBytes > 500000
+				&& saveFile->commit()) {
+				(*runYtDlp)(bundledYt, false);
+				return;
+			}
+			saveFile->cancelWriting();
 			finishError(u"Не удалось загрузить yt-dlp (проверьте доступ к GitHub)"_q);
 		});
 	}
@@ -2121,7 +2382,7 @@ private:
 				return QImage();
 			}
 			const auto maxEntries = Extera::Bool(u"maw_opt_aggressive_gc"_q)
-				? size_t(2)
+				? size_t(1)
 				: kMaxImageCacheEntries;
 			while (_imageCache.size() >= maxEntries) {
 				auto oldest = std::min_element(
@@ -2144,9 +2405,8 @@ private:
 		}
 
 		auto processed = ProcessFrame(base, blurPx, sat, flipH);
-		const auto maxProc = Extera::Bool(u"maw_opt_aggressive_gc"_q)
-			? size_t(3)
-			: kMaxProcessedImageEntries;
+		// Keep at 2 even under aggressive_gc so (normal chat, forceBlur Glass) pair never thrashes per frame.
+		const auto maxProc = kMaxProcessedImageEntries;
 		while (_processedImageCache.size() >= maxProc) {
 			auto oldest = std::min_element(
 				_processedImageCache.begin(),
@@ -2343,6 +2603,7 @@ private:
 	uint64_t _dlGen = 0;
 	QPointer<QProcess> _activeProc;
 	QPointer<QNetworkReply> _activeReply;
+	Fn<void()> _cancelSave;
 	DownloadStatus _dlStatus;
 	rpl::event_stream<DownloadStatus> _dlChanges;
 };
@@ -3493,7 +3754,7 @@ int SpeedPercent() {
 }
 
 int TargetFps() {
-	return std::clamp(Extera::Int(u"maw_video_bg_fps"_q), 15, 60);
+	return std::clamp(Extera::Int(u"maw_video_bg_fps"_q), 15, 120);
 }
 
 int FitMode() {
@@ -3546,6 +3807,10 @@ void Reload() {
 
 void ClearCaches() {
 	WallpaperEngine::Instance().clearCaches();
+}
+
+void TrimMemory(bool aggressive) {
+	WallpaperEngine::Instance().trimMemory(aggressive);
 }
 
 int ActiveVideoSlotCount() {
@@ -4183,7 +4448,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 				addSlider(u"Насыщенность (0% = Ч/Б)"_q, u"maw_video_bg_saturation"_q, 0, 150, u"%"_q);
 				addSlider(u"Масштаб (Зум)"_q, u"maw_video_bg_zoom"_q, 100, 160, u"%"_q);
 				addSlider(u"Скорость видео"_q, u"maw_video_bg_speed"_q, 25, 200, u"%"_q);
-				addSlider(u"Макс. частота кадров (FPS)"_q, u"maw_video_bg_fps"_q, 15, 60, u" fps"_q);
+				addSlider(u"Макс. частота кадров (FPS)"_q, u"maw_video_bg_fps"_q, 15, 120, u" fps"_q);
 
 				// Built-in 21 Live Wallpapers Catalog
 				Ui::AddSubsectionTitle(

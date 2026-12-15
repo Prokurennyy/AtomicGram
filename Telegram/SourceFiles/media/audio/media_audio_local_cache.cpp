@@ -287,20 +287,41 @@ constexpr auto kFrameSize = 4096;
 
 } // namespace
 
+void LocalCache::touch(DocumentId id) {
+	for (auto i = begin(_recent); i != end(_recent); ++i) {
+		if (*i == id) {
+			_recent.erase(i);
+			break;
+		}
+	}
+	_recent.push_back(id);
+}
+
+void LocalCache::trim() {
+	while (_recent.size() > kMaxCacheSize) {
+		_cache.erase(_recent.front());
+		_recent.erase(begin(_recent));
+	}
+}
+
 LocalSound LocalCache::sound(
 		DocumentId id,
 		Fn<QByteArray()> resolveOriginalBytes,
 		Fn<QByteArray()> fallbackOriginalBytes) {
 	auto &result = _cache[id];
 	if (!result.isEmpty()) {
+		touch(id);
 		return { id, result };
 	}
 	result = ConvertAndCut(resolveOriginalBytes());
-	return !result.isEmpty()
+	touch(id);
+	const auto answer = !result.isEmpty()
 		? LocalSound{ id, result }
 		: fallbackOriginalBytes
 		? sound(0, fallbackOriginalBytes, nullptr)
 		: LocalSound();
+	trim();
+	return answer;
 }
 
 LocalDiskCache::LocalDiskCache(const QString &folder)

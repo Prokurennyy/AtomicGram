@@ -27,12 +27,14 @@
 #include <QtGui/QGuiApplication>
 #include "styles/style_layers.h"
 #include "extera/extera_plugins.h"
+#include "extera/maw_optimization.h"
 #include "ui/widgets/popup_menu.h"
 #include "styles/style_widgets.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QUrlQuery>
 #include <QtNetwork/QNetworkAccessManager>
@@ -177,6 +179,7 @@ public:
 	View(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller);
+	~View() override;
 
 protected:
 	int resizeGetHeight(int newWidth) override;
@@ -243,7 +246,7 @@ private:
 	float64 _seekValue = 0.;
 	Button _over = Button::None;
 
-	QNetworkAccessManager *_network = nullptr;
+	QPointer<QNetworkReply> _activeReply;
 	int _requestId = 0;
 	Lyrics _lyrics = Lyrics::Loading;
 	std::vector<Line> _lines;
@@ -276,8 +279,7 @@ View::View(
 , _top(QColor(40, 40, 48))
 , _bottom(QColor(18, 18, 22))
 , _wasTop(_top)
-, _wasBottom(_bottom)
-, _network(new QNetworkAccessManager(this)) {
+, _wasBottom(_bottom) {
 	setMouseTracking(true);
 
 	const auto instance = Media::Player::instance();
@@ -307,6 +309,13 @@ View::View(
 
 	_state = instance->getState(Type::Song);
 	loadTrack();
+}
+
+View::~View() {
+	++_requestId;
+	if (const auto reply = base::take(_activeReply)) {
+		reply->abort();
+	}
 }
 
 int View::resizeGetHeight(int newWidth) {
@@ -407,6 +416,9 @@ void View::applyCover(QImage image) {
 
 void View::requestLyrics() {
 	const auto requestId = ++_requestId;
+	if (const auto reply = base::take(_activeReply)) {
+		reply->abort();
+	}
 	_lyrics = Lyrics::Loading;
 	_lines.clear();
 	_linesWidth = 0;
@@ -464,31 +476,41 @@ void View::tryLyrics(
 	auto request = QNetworkRequest(urls[index].first);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"MawGram"_q);
 	const auto single = urls[index].second;
-	const auto reply = _network->get(request);
-	connect(reply, &QNetworkReply::finished, this, [=] {
+	if (const auto previous = base::take(_activeReply)) {
+		previous->abort();
+	}
+	const auto reply = Extera::SharedNetworkManager()->get(request);
+	_activeReply = reply;
+	const auto weak = QPointer<View>(this);
+	connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
-		if (requestId != _requestId) {
+		if (!weak
+			|| requestId != weak->_requestId
+			|| reply->error() == QNetworkReply::OperationCanceledError) {
 			return;
+		}
+		if (weak->_activeReply == reply) {
+			weak->_activeReply = nullptr;
 		}
 		const auto status = reply->attribute(
 			QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		const auto failed = (status == 503 || status == 429 || status == 0)
 			&& reply->error() != QNetworkReply::NoError;
 		if (failed && attempt < 4) {
-			base::call_delayed(1500 * (attempt + 1), this, [=] {
-				if (requestId == _requestId) {
-					tryLyrics(requestId, urls, index, attempt + 1);
+			base::call_delayed(1500 * (attempt + 1), weak.data(), [=] {
+				if (weak && requestId == weak->_requestId) {
+					weak->tryLyrics(requestId, urls, index, attempt + 1);
 				}
 			});
 			return;
 		}
 		const auto document = QJsonDocument::fromJson(reply->readAll());
 		if (single) {
-			if (applyLyrics(document.object())) {
+			if (weak->applyLyrics(document.object())) {
 				return;
 			}
 		} else {
-			const auto duration = length() / 1000;
+			const auto duration = weak->length() / 1000;
 			auto best = QJsonObject();
 			auto bestScore = -1;
 			for (const auto &entry : document.array()) {
@@ -514,11 +536,11 @@ void View::tryLyrics(
 					best = object;
 				}
 			}
-			if (bestScore >= 0 && applyLyrics(best)) {
+			if (bestScore >= 0 && weak->applyLyrics(best)) {
 				return;
 			}
 		}
-		tryLyrics(requestId, urls, index + 1);
+		weak->tryLyrics(requestId, urls, index + 1);
 	});
 }
 
@@ -533,15 +555,25 @@ void View::tryNetEase(int requestId) {
 	url.setQuery(query);
 	auto request = QNetworkRequest(url);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0"_q);
-	const auto reply = _network->get(request);
-	connect(reply, &QNetworkReply::finished, this, [=] {
+	if (const auto previous = base::take(_activeReply)) {
+		previous->abort();
+	}
+	const auto reply = Extera::SharedNetworkManager()->get(request);
+	_activeReply = reply;
+	const auto weak = QPointer<View>(this);
+	connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
-		if (requestId != _requestId) {
+		if (!weak
+			|| requestId != weak->_requestId
+			|| reply->error() == QNetworkReply::OperationCanceledError) {
 			return;
+		}
+		if (weak->_activeReply == reply) {
+			weak->_activeReply = nullptr;
 		}
 		const auto songs = QJsonDocument::fromJson(reply->readAll()).object(
 		).value(u"result"_q).toObject().value(u"songs"_q).toArray();
-		const auto duration = length();
+		const auto duration = weak->length();
 		auto best = qint64(0);
 		auto bestDiff = crl::time(-1);
 		for (const auto &entry : songs) {
@@ -559,10 +591,10 @@ void View::tryNetEase(int requestId) {
 			}
 		}
 		if (best) {
-			loadNetEaseLyric(requestId, best);
+			weak->loadNetEaseLyric(requestId, best);
 		} else {
-			_lyrics = Lyrics::None;
-			update();
+			weak->_lyrics = Lyrics::None;
+			weak->update();
 		}
 	});
 }
@@ -575,19 +607,29 @@ void View::loadNetEaseLyric(int requestId, qint64 id) {
 	url.setQuery(query);
 	auto request = QNetworkRequest(url);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0"_q);
-	const auto reply = _network->get(request);
-	connect(reply, &QNetworkReply::finished, this, [=] {
+	if (const auto previous = base::take(_activeReply)) {
+		previous->abort();
+	}
+	const auto reply = Extera::SharedNetworkManager()->get(request);
+	_activeReply = reply;
+	const auto weak = QPointer<View>(this);
+	connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
-		if (requestId != _requestId) {
+		if (!weak
+			|| requestId != weak->_requestId
+			|| reply->error() == QNetworkReply::OperationCanceledError) {
 			return;
+		}
+		if (weak->_activeReply == reply) {
+			weak->_activeReply = nullptr;
 		}
 		const auto lyric = QJsonDocument::fromJson(reply->readAll()).object(
 		).value(u"lrc"_q).toObject().value(u"lyric"_q).toString();
 		auto object = QJsonObject();
 		object.insert(u"syncedLyrics"_q, lyric);
-		if (lyric.isEmpty() || !applyLyrics(object)) {
-			_lyrics = Lyrics::None;
-			update();
+		if (lyric.isEmpty() || !weak->applyLyrics(object)) {
+			weak->_lyrics = Lyrics::None;
+			weak->update();
 		}
 	});
 }

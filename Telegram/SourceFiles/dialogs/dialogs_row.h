@@ -156,6 +156,10 @@ public:
 	}
 	[[nodiscard]] uint64 sortKey(FilterId filterId) const;
 
+	// M4 (F26): release the decoded userpics / corner badge frames of a row
+	// that is far off-screen. Everything is rebuilt on demand when painted.
+	void clearOffscreenCaches();
+
 	// for any attached data, for example View in contacts list
 	void *attached = nullptr;
 

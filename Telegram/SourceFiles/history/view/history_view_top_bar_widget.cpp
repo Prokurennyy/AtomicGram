@@ -605,6 +605,12 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		parentWidget());
 
 	if (exdFloating()) {
+		if (testAttribute(Qt::WA_OpaquePaintEvent)) {
+			setAttribute(Qt::WA_OpaquePaintEvent, false);
+			if (const auto parent = parentWidget()) {
+				parent->update(geometry());
+			}
+		}
 		const auto plaque = QRectF(QRect(0, 0, width(), st::topBarHeight)
 			.marginsRemoved(exdPlaqueMargins()));
 		const auto useMaw = Maw::Glass::Enabled() || Maw::Glass::Md3ExpressiveMode();
@@ -666,7 +672,7 @@ void TopBarWidget::setExdFloating(bool floating) {
 		return;
 	}
 	_exdFloating = floating;
-	setAttribute(Qt::WA_OpaquePaintEvent, !_animatingMode && !exdFloating());
+	setAttribute(Qt::WA_OpaquePaintEvent, !_animatingMode && !_exdFloating);
 	updateControlsGeometry();
 	update();
 }
@@ -1526,7 +1532,7 @@ void TopBarWidget::setAnimatingMode(bool enabled) {
 		_animatingMode = enabled;
 		setAttribute(
 			Qt::WA_OpaquePaintEvent,
-			!_animatingMode && !exdFloating());
+			!_animatingMode && !_exdFloating);
 		finishAnimating();
 	} else if (!enabled) {
 		finishAnimating();

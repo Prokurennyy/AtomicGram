@@ -6,6 +6,8 @@
 #include "mtproto/mtproto_proxy_data.h"
 #include "base/timer.h"
 #include "platform/platform_specific.h"
+#include "base/debug_log.h"
+#include <QtCore/QDir>
 
 #include <QtCore/QProcess>
 #include <QtCore/QFile>
@@ -34,6 +36,7 @@ struct State {
 	int restarts = 0;
 	bool stopping = false;
 	bool probing = false;
+	bool useFallbackInterpreter = false;
 };
 
 State &Instance() {
@@ -51,9 +54,29 @@ State &Instance() {
 	return cExeDir() + u"python/"_q;
 }
 
+[[nodiscard]] QString FallbackInterpreter() {
+#ifdef Q_OS_WIN
+	const auto bundledDir = QDir::cleanPath(PythonDir());
+	for (const auto &name : { u"pythonw.exe"_q, u"python.exe"_q }) {
+		const auto found = QStandardPaths::findExecutable(name);
+		if (!found.isEmpty()
+			&& !QDir::cleanPath(found).startsWith(bundledDir, Qt::CaseInsensitive)) {
+			return found;
+		}
+	}
+	return QString();
+#else
+	return QStandardPaths::findExecutable(u"python3"_q);
+#endif
+}
+
 [[nodiscard]] QString Interpreter() {
 #ifdef Q_OS_WIN
-	return PythonDir() + u"pythonw.exe"_q;
+	const auto bundled = PythonDir() + u"pythonw.exe"_q;
+	if (QFile::exists(bundled)) {
+		return bundled;
+	}
+	return FallbackInterpreter();
 #else
 	for (const auto &candidate : {
 			cExeDir() + u"python311/bin/python3"_q,
@@ -124,7 +147,7 @@ void ProbeReady(QProcess *process, int port, quint64 gen) {
 		|| state.probing) {
 		return;
 	}
-	if (++state.readyAttempts > 120) {
+	if (++state.readyAttempts > 240) {
 		if (state.readyTimer) {
 			state.readyTimer->cancel();
 		}
@@ -239,12 +262,26 @@ void Launch() {
 	const auto process = new QProcess(qApp);
 	state.process = process;
 	process->setWorkingDirectory(PythonDir());
-#ifndef Q_OS_WIN
+	auto program = Interpreter();
+	if (state.useFallbackInterpreter) {
+		if (const auto fb = FallbackInterpreter(); !fb.isEmpty()) {
+			program = fb;
+		}
+	}
 	auto environment = QProcessEnvironment::systemEnvironment();
+#ifdef Q_OS_WIN
+	environment.insert(u"EXD_TGWS_LIB"_q, PythonDir() + u"Lib/site-packages"_q);
+	if (!state.useFallbackInterpreter) {
+		const auto pyDir = QDir::toNativeSeparators(PythonDir());
+		const auto dllDir = QDir::toNativeSeparators(PythonDir() + u"DLLs"_q);
+		const auto oldPath = environment.value(u"PATH"_q);
+		environment.insert(u"PATH"_q, dllDir + u";"_q + pyDir + u";"_q + oldPath);
+	}
+#else
 	environment.insert(u"EXD_TGWS_LIB"_q, psAppDataPath() + u"tgws-lib"_q);
-	process->setProcessEnvironment(environment);
 #endif
-	process->setProgram(Interpreter());
+	process->setProcessEnvironment(environment);
+	process->setProgram(program);
 	process->setArguments(QStringList{
 		u"-I"_q,
 		Script(),
@@ -255,7 +292,6 @@ void Launch() {
 		secret,
 	} + extra);
 	process->setStandardOutputFile(QProcess::nullDevice());
-	process->setStandardErrorFile(QProcess::nullDevice());
 	const auto gen = ++state.generation;
 	state.readyAttempts = 0;
 	state.probing = false;
@@ -273,7 +309,11 @@ void Launch() {
 	QObject::connect(
 		process,
 		&QProcess::finished,
-		[=](int, QProcess::ExitStatus) {
+		[=](int exitCode, QProcess::ExitStatus) {
+			const auto errText = QString::fromUtf8(process->readAllStandardError()).trimmed();
+			if (!errText.isEmpty() || exitCode != 0) {
+				LOG(("WsProxy: process exited (%1): %2").arg(exitCode).arg(errText.left(500)));
+			}
 			auto &state = Instance();
 			if (state.process == process) {
 				++state.generation;
@@ -284,6 +324,12 @@ void Launch() {
 				state.process = nullptr;
 				process->deleteLater();
 				DisableOurProxyIfActive();
+				if (exitCode != 0
+					&& !state.useFallbackInterpreter
+					&& !FallbackInterpreter().isEmpty()) {
+					state.useFallbackInterpreter = true;
+					LOG(("WsProxy: switching to fallback Python interpreter"));
+				}
 				ScheduleRestart();
 			}
 		});
@@ -341,6 +387,7 @@ bool Enabled() {
 void Start() {
 	if (Enabled()) {
 		Instance().restarts = 0;
+		Instance().useFallbackInterpreter = false;
 		Launch();
 	}
 }

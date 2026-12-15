@@ -17,7 +17,16 @@
 #include "styles/style_settings.h"
 #include "styles/style_window.h"
 
+#include <QtCore/QSizeF>
 #include <QtGui/QPainterPath>
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include "base/platform/win/base_windows_winrt.h"
@@ -32,6 +41,8 @@ namespace Extera::PdfViewer {
 namespace {
 
 constexpr auto kMaxPages = 200;
+constexpr auto kMaxCachedPages = 10;
+constexpr auto kPrefetchMarginPages = 2;
 
 struct Page {
 	int index = 0;
@@ -39,48 +50,191 @@ struct Page {
 };
 
 #ifdef Q_OS_WIN
-void Render(
-		const QString &path,
-		int width,
-		Fn<void(int count)> counted,
-		Fn<void(Page page)> rendered) {
-	crl::async([=] {
-		base::WinRT::Try([] { winrt::init_apartment(); });
-		using namespace winrt::Windows::Data::Pdf;
-		using namespace winrt::Windows::Storage;
-		using namespace winrt::Windows::Storage::Streams;
-		const auto native = QDir::toNativeSeparators(path).toStdWString();
-		auto document = std::optional<PdfDocument>();
-		base::WinRT::Try([&] {
-			const auto file = StorageFile::GetFileFromPathAsync(
-				winrt::hstring(native)).get();
-			document = PdfDocument::LoadFromFileAsync(file).get();
-		});
-		const auto count = document
-			? std::min(int(document->PageCount()), kMaxPages)
-			: 0;
-		crl::on_main([=] { counted(count); });
-		for (auto i = 0; i != count; ++i) {
-			auto image = QImage();
-			base::WinRT::Try([&] {
-				const auto page = document->GetPage(uint32_t(i));
-				auto stream = InMemoryRandomAccessStream();
-				auto options = PdfPageRenderOptions();
-				options.DestinationWidth(uint32_t(width));
-				page.RenderToStreamAsync(stream, options).get();
-				const auto size = uint32_t(stream.Size());
-				auto reader = DataReader(stream.GetInputStreamAt(0));
-				reader.LoadAsync(size).get();
-				auto bytes = std::vector<uint8_t>(size);
-				reader.ReadBytes(bytes);
-				image = QImage::fromData(
-					reinterpret_cast<const uchar*>(bytes.data()),
-					int(bytes.size()));
-			});
-			crl::on_main([=] { rendered({ i, image }); });
+struct RenderSession : std::enable_shared_from_this<RenderSession> {
+	using PdfDocument = winrt::Windows::Data::Pdf::PdfDocument;
+
+	std::mutex mutex;
+	bool cancelled = false;
+	bool workerRunning = false;
+	int targetWidth = 0;
+	std::deque<int> pending;
+	int activePage = -1;
+	std::optional<PdfDocument> document;
+
+	[[nodiscard]] bool isCancelled() {
+		std::lock_guard lock(mutex);
+		return cancelled;
+	}
+
+	void startLoad(
+			const QString &path,
+			int width,
+			base::weak_qptr<Ui::GenericBox> guard,
+			Fn<void(int count, std::vector<QSizeF> sizes)> onCounted) {
+		{
+			std::lock_guard lock(mutex);
+			targetWidth = width;
 		}
-	});
-}
+		crl::async([
+				self = shared_from_this(),
+				path,
+				guard,
+				onCounted = std::move(onCounted)]() mutable {
+			base::WinRT::Try([] { winrt::init_apartment(); });
+			using namespace winrt::Windows::Data::Pdf;
+			using namespace winrt::Windows::Storage;
+			const auto native = QDir::toNativeSeparators(path).toStdWString();
+			auto doc = std::optional<PdfDocument>();
+			base::WinRT::Try([&] {
+				const auto file = StorageFile::GetFileFromPathAsync(
+					winrt::hstring(native)).get();
+				doc = PdfDocument::LoadFromFileAsync(file).get();
+			});
+			const auto count = doc
+				? std::min(int(doc->PageCount()), kMaxPages)
+				: 0;
+			auto sizes = std::vector<QSizeF>(count, QSizeF(1., 1.414));
+			for (auto i = 0; i < count; ++i) {
+				if (self->isCancelled()) {
+					doc.reset();
+					return;
+				}
+				base::WinRT::Try([&] {
+					const auto s = doc->GetPage(uint32_t(i)).Size();
+					if (s.Width > 0 && s.Height > 0) {
+						sizes[i] = QSizeF(s.Width, s.Height);
+					}
+				});
+			}
+			{
+				std::lock_guard lock(self->mutex);
+				if (self->cancelled) {
+					doc.reset();
+					return;
+				}
+				self->document = std::move(doc);
+			}
+			crl::on_main([
+					guard,
+					self,
+					count,
+					sizes = std::move(sizes),
+					onCounted = std::move(onCounted)]() mutable {
+				if (guard && !self->isCancelled()) {
+					onCounted(count, std::move(sizes));
+				}
+			});
+		});
+	}
+
+	void setPending(
+			const std::vector<int> &pages,
+			base::weak_qptr<Ui::GenericBox> guard,
+			Fn<void(Page page)> onRendered) {
+		auto launchWorker = false;
+		{
+			std::lock_guard lock(mutex);
+			if (cancelled || !document.has_value()) {
+				return;
+			}
+			pending.clear();
+			for (const auto idx : pages) {
+				if (idx != activePage) {
+					pending.push_back(idx);
+				}
+			}
+			if (!workerRunning && !pending.empty()) {
+				workerRunning = true;
+				launchWorker = true;
+			}
+		}
+		if (!launchWorker) {
+			return;
+		}
+		crl::async([
+				self = shared_from_this(),
+				guard,
+				onRendered = std::move(onRendered)]() mutable {
+			base::WinRT::Try([] { winrt::init_apartment(); });
+			using namespace winrt::Windows::Data::Pdf;
+			using namespace winrt::Windows::Storage::Streams;
+			while (true) {
+				auto idx = -1;
+				auto width = 0;
+				auto doc = std::optional<PdfDocument>();
+				{
+					std::lock_guard lock(self->mutex);
+					if (self->cancelled || !self->document.has_value() || self->pending.empty()) {
+						self->workerRunning = false;
+						if (self->cancelled) {
+							self->document.reset();
+						}
+						break;
+					}
+					idx = self->pending.front();
+					self->pending.pop_front();
+					self->activePage = idx;
+					width = self->targetWidth;
+					doc = self->document;
+				}
+				auto image = QImage();
+				base::WinRT::Try([&] {
+					const auto page = doc->GetPage(uint32_t(idx));
+					auto stream = InMemoryRandomAccessStream();
+					auto options = PdfPageRenderOptions();
+					options.DestinationWidth(uint32_t(std::max(width, 1)));
+					page.RenderToStreamAsync(stream, options).get();
+					const auto size = uint32_t(stream.Size());
+					auto reader = DataReader(stream.GetInputStreamAt(0));
+					reader.LoadAsync(size).get();
+					auto bytes = std::vector<uint8_t>(size);
+					reader.ReadBytes(bytes);
+					image = QImage::fromData(
+						reinterpret_cast<const uchar*>(bytes.data()),
+						int(bytes.size()));
+				});
+				doc.reset();
+				auto aborted = false;
+				{
+					std::lock_guard lock(self->mutex);
+					self->activePage = -1;
+					aborted = self->cancelled;
+				}
+				if (!aborted && !image.isNull()) {
+					crl::on_main([
+							guard,
+							self,
+							idx,
+							image = std::move(image),
+							onRendered]() mutable {
+						if (guard && !self->isCancelled()) {
+							onRendered({ idx, std::move(image) });
+						}
+					});
+				}
+			}
+		});
+	}
+
+	void cancel() {
+		std::optional<PdfDocument> stale;
+		{
+			std::lock_guard lock(mutex);
+			cancelled = true;
+			pending.clear();
+			if (!workerRunning && document.has_value()) {
+				stale = std::move(document);
+				document.reset();
+			}
+		}
+		if (stale.has_value()) {
+			crl::async([d = std::move(stale)]() mutable {
+				base::WinRT::Try([] { winrt::init_apartment(); });
+				d.reset();
+			});
+		}
+	}
+};
 #endif
 
 [[nodiscard]] QColor Mix(QColor a, QColor b, float64 k) {
@@ -283,11 +437,24 @@ void Show(
 				tr::lng_exd_pdf_loading(),
 				st::boxLabel),
 			st::boxRowPadding);
+		struct CachedPage {
+			int index = -1;
+			QImage image;
+			uint64 lastUsed = 0;
+		};
 		struct State {
 			std::vector<Ui::RpWidget*> pages;
-			std::vector<QImage> images;
+			std::vector<CachedPage> cache;
+			std::shared_ptr<RenderSession> session;
+			uint64 tick = 0;
+			int firstVisible = 0;
+			int lastVisible = 0;
+			bool closing = false;
+			bool viewportQueued = false;
 		};
 		const auto state = box->lifetime().make_state<State>();
+		state->session = std::make_shared<RenderSession>();
+
 		const auto boxWidth = st::boxWideWidth * 3 / 2;
 		const auto pageWidth = md3
 			? (boxWidth * 62 / 100)
@@ -304,56 +471,279 @@ void Show(
 				+ QMargins(0, 0, 0, st::boxRowPadding.left() / 2));
 		const auto ratio = style::DevicePixelRatio();
 		const auto guard = base::make_weak(box.get());
-		Render(path, pageWidth * ratio, [=](int count) {
-			if (!guard) {
+
+		const auto findCached = [=](int index) -> const QImage* {
+			for (auto &entry : state->cache) {
+				if (entry.index == index) {
+					entry.lastUsed = ++state->tick;
+					return &entry.image;
+				}
+			}
+			return nullptr;
+		};
+
+		const auto isCached = [=](int index) -> bool {
+			for (const auto &entry : state->cache) {
+				if (entry.index == index) {
+					return true;
+				}
+			}
+			return false;
+		};
+
+		const auto evictOne = [=](int firstKeep, int lastKeep) {
+			if (state->cache.empty()) {
 				return;
 			}
-			if (!count) {
-				status->setText(tr::lng_exd_pdf_failed(tr::now));
+			auto victim = state->cache.end();
+			for (auto it = state->cache.begin(); it != state->cache.end(); ++it) {
+				if (it->index < firstKeep || it->index > lastKeep) {
+					if (victim == state->cache.end() || it->lastUsed < victim->lastUsed) {
+						victim = it;
+					}
+				}
+			}
+			if (victim == state->cache.end()) {
+				for (auto it = state->cache.begin(); it != state->cache.end(); ++it) {
+					if (it->index < state->firstVisible || it->index > state->lastVisible) {
+						if (victim == state->cache.end() || it->lastUsed < victim->lastUsed) {
+							victim = it;
+						}
+					}
+				}
+			}
+			if (victim == state->cache.end()) {
+				victim = std::min_element(
+					state->cache.begin(),
+					state->cache.end(),
+					[](const CachedPage &a, const CachedPage &b) {
+						return a.lastUsed < b.lastUsed;
+					});
+			}
+			if (victim != state->cache.end()) {
+				state->cache.erase(victim);
+			}
+		};
+
+		const auto evictIfNeeded = [=](int firstKeep, int lastKeep) {
+			const auto visibleCount = std::max(
+				0,
+				state->lastVisible - state->firstVisible + 1);
+			const auto maxCached = std::max(
+				kMaxCachedPages,
+				std::min(visibleCount, 48));
+			while (int(state->cache.size()) > maxCached) {
+				evictOne(firstKeep, lastKeep);
+			}
+		};
+
+		const auto insertCached = [=](int index, QImage image) {
+			if (image.isNull()) {
 				return;
 			}
-			status->hide();
-			*pagesCount = count;
-			state->images.resize(count);
-			for (auto i = 0; i != count; ++i) {
-				const auto page = content->add(
-					object_ptr<Ui::RpWidget>(content),
-					pageMargins);
-				page->resize(pageWidth, int(pageWidth * 1.414));
-				page->paintRequest() | rpl::on_next([=] {
-					auto p = QPainter(page);
-					auto hq = PainterHighQualityEnabler(p);
-					if (md3) {
-						auto clip = QPainterPath();
-						const auto radius = st::exdPdfPageRadius;
-						clip.addRoundedRect(QRectF(page->rect()), radius, radius);
-						p.setClipPath(clip);
-					}
-					const auto &image = state->images[i];
-					if (image.isNull()) {
-						p.fillRect(
-							page->rect(),
-							md3 ? QBrush(CardColor()) : st::boxDividerBg->b);
-						return;
-					}
-					p.drawImage(page->rect(), image);
-				}, page->lifetime());
-				state->pages.push_back(page);
+			const auto count = int(state->pages.size());
+			const auto firstKeep = std::max(0, state->firstVisible - kPrefetchMarginPages);
+			const auto lastKeep = std::min(count - 1, state->lastVisible + kPrefetchMarginPages);
+			const auto visibleCount = std::max(
+				0,
+				state->lastVisible - state->firstVisible + 1);
+			const auto maxCached = std::max(
+				kMaxCachedPages,
+				std::min(visibleCount, 48));
+			for (auto &entry : state->cache) {
+				if (entry.index == index) {
+					entry.image = std::move(image);
+					entry.lastUsed = ++state->tick;
+					return;
+				}
 			}
-		}, [=](Page page) {
-			if (!guard || page.index >= int(state->pages.size())) {
+			if ((index < firstKeep || index > lastKeep)
+				&& int(state->cache.size()) >= maxCached) {
+				return;
+			}
+			while (int(state->cache.size()) >= maxCached) {
+				evictOne(firstKeep, lastKeep);
+			}
+			state->cache.push_back({ index, std::move(image), ++state->tick });
+		};
+
+		const auto onRendered = std::make_shared<Fn<void(Page)>>();
+		const auto updateViewport = std::make_shared<Fn<void()>>();
+
+		*onRendered = [=](Page page) {
+			if (!guard
+				|| state->closing
+				|| page.index < 0
+				|| page.index >= int(state->pages.size())
+				|| page.image.isNull()) {
 				return;
 			}
 			const auto widget = state->pages[page.index];
-			if (!page.image.isNull()) {
-				widget->resize(
-					pageWidth,
-					pageWidth * page.image.height()
-						/ std::max(page.image.width(), 1));
+			const auto renderedH = std::max(
+				1,
+				pageWidth * page.image.height()
+					/ std::max(page.image.width(), 1));
+			if (std::abs(widget->height() - renderedH) > 2) {
+				widget->resize(pageWidth, renderedH);
 			}
-			state->images[page.index] = std::move(page.image);
+			insertCached(page.index, std::move(page.image));
 			widget->update();
+		};
+
+		*updateViewport = [=] {
+			state->viewportQueued = false;
+			if (!guard || state->closing || state->pages.empty() || !state->session) {
+				return;
+			}
+			const auto count = int(state->pages.size());
+			const auto viewTop = box->scrollTop();
+			const auto viewH = (box->scrollHeight() > 0)
+				? box->scrollHeight()
+				: (st::boxWideWidth * 2);
+			const auto viewBottom = viewTop + viewH;
+
+			const auto layoutPending = (count > 1 && state->pages.back()->y() == 0);
+			auto firstVis = -1;
+			auto lastVis = -1;
+			auto fallbackY = 0;
+			for (auto i = 0; i != count; ++i) {
+				const auto w = state->pages[i];
+				const auto top = layoutPending ? fallbackY : w->y();
+				const auto h = std::max(w->height(), 1);
+				const auto bottom = top + h;
+				fallbackY = bottom + pageMargins.bottom();
+				if (bottom >= viewTop && top <= viewBottom) {
+					if (firstVis < 0) {
+						firstVis = i;
+					}
+					lastVis = i;
+				}
+			}
+			if (firstVis < 0) {
+				firstVis = 0;
+				lastVis = std::min(count - 1, 1);
+			}
+
+			state->firstVisible = firstVis;
+			state->lastVisible = lastVis;
+			const auto firstKeep = std::max(0, firstVis - kPrefetchMarginPages);
+			const auto lastKeep = std::min(count - 1, lastVis + kPrefetchMarginPages);
+			const auto center = (firstVis + lastVis) / 2;
+
+			evictIfNeeded(firstKeep, lastKeep);
+
+			std::vector<int> missingVis;
+			for (auto i = firstVis; i <= lastVis; ++i) {
+				if (!isCached(i)) {
+					missingVis.push_back(i);
+				}
+			}
+			std::sort(missingVis.begin(), missingVis.end(), [&](int a, int b) {
+				return std::abs(a - center) < std::abs(b - center);
+			});
+
+			std::vector<int> missingMargin;
+			for (auto i = firstKeep; i <= lastKeep; ++i) {
+				if ((i < firstVis || i > lastVis) && !isCached(i)) {
+					missingMargin.push_back(i);
+				}
+			}
+			std::sort(missingMargin.begin(), missingMargin.end(), [&](int a, int b) {
+				return std::abs(a - center) < std::abs(b - center);
+			});
+
+			missingVis.insert(
+				missingVis.end(),
+				missingMargin.begin(),
+				missingMargin.end());
+
+			state->session->setPending(missingVis, guard, *onRendered);
+		};
+
+		const auto scheduleViewport = [=] {
+			if (state->closing || state->viewportQueued) {
+				return;
+			}
+			state->viewportQueued = true;
+			crl::on_main(box.get(), [=] {
+				(*updateViewport)();
+			});
+		};
+
+		state->session->startLoad(
+			path,
+			pageWidth * ratio,
+			guard,
+			[=](int count, std::vector<QSizeF> sizes) {
+				if (!guard || state->closing) {
+					return;
+				}
+				if (!count) {
+					status->setText(tr::lng_exd_pdf_failed(tr::now));
+					return;
+				}
+				status->hide();
+				*pagesCount = count;
+				state->pages.reserve(count);
+				for (auto i = 0; i != count; ++i) {
+					const auto page = content->add(
+						object_ptr<Ui::RpWidget>(content),
+						pageMargins);
+					const auto logical = (i < int(sizes.size()))
+						? sizes[i]
+						: QSizeF(1., 1.414);
+					const auto initialH = std::max(
+						1,
+						int(std::round(
+							pageWidth * logical.height() / std::max(logical.width(), 1.))));
+					page->resize(pageWidth, initialH);
+					page->paintRequest() | rpl::on_next([=] {
+						auto p = QPainter(page);
+						auto hq = PainterHighQualityEnabler(p);
+						if (md3) {
+							auto clip = QPainterPath();
+							const auto radius = st::exdPdfPageRadius;
+							clip.addRoundedRect(QRectF(page->rect()), radius, radius);
+							p.setClipPath(clip);
+						}
+						const auto image = findCached(i);
+						if (!image || image->isNull()) {
+							p.fillRect(
+								page->rect(),
+								md3 ? QBrush(CardColor()) : st::boxDividerBg->b);
+							if (!state->closing) {
+								scheduleViewport();
+							}
+							return;
+						}
+						p.drawImage(page->rect(), *image);
+					}, page->lifetime());
+					state->pages.push_back(page);
+				}
+				(*updateViewport)();
+			});
+
+		box->scrolls() | rpl::on_next([=] {
+			(*updateViewport)();
+		}, box->lifetime());
+		box->sizeValue() | rpl::on_next([=] {
+			(*updateViewport)();
+		}, box->lifetime());
+		box->showFinishes() | rpl::on_next([=] {
+			(*updateViewport)();
+		}, box->lifetime());
+		box->boxClosing() | rpl::on_next([=] {
+			state->closing = true;
+			if (state->session) {
+				state->session->cancel();
+			}
+		}, box->lifetime());
+		box->lifetime().add([session = state->session] {
+			if (session) {
+				session->cancel();
+			}
 		});
+
 		if (md3) {
 			const auto counter = Ui::CreateChild<Ui::RpWidget>(box.get());
 			counter->setAttribute(Qt::WA_TransparentForMouseEvents);

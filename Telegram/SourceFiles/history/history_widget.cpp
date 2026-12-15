@@ -3931,6 +3931,14 @@ void HistoryWidget::setHistory(History *history) {
 		_historySponsoredPreloading.destroy();
 		const auto wasHistory = base::take(_history);
 		const auto wasMigrated = base::take(_migrated);
+		// M4 (F24): this view no longer pins the old histories; keep them
+		// warm only through the recent LRU until a memory trim runs.
+		if (wasHistory) {
+			UnmarkHistoryDisplayed(wasHistory);
+		}
+		if (wasMigrated) {
+			UnmarkHistoryDisplayed(wasMigrated);
+		}
 		unloadHeavyViewParts(wasHistory);
 		unloadHeavyViewParts(wasMigrated);
 		if (const auto wasCreatingBotTopic = base::take(_creatingBotTopic).get()) {
@@ -3943,6 +3951,12 @@ void HistoryWidget::setHistory(History *history) {
 	if (history) {
 		_history = history;
 		_migrated = _history ? _history->migrateFrom() : nullptr;
+		// M4 (F24): mark as displayed so memory trims never unload blocks
+		// underneath this (or any secondary window's) chat view.
+		MarkHistoryDisplayed(_history);
+		if (_migrated) {
+			MarkHistoryDisplayed(_migrated);
+		}
 		registerDraftSource();
 		if (_history) {
 			setupPreview();

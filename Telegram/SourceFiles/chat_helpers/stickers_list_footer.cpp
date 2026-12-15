@@ -336,14 +336,14 @@ StickersListFooter::StickersListFooter(Descriptor &&descriptor)
 	}, lifetime());
 }
 
-void StickersListFooter::clearHeavyData() {
+void StickersListFooter::clearHeavyData(bool clearSavedFrames) {
 	enumerateIcons([&](const IconInfo &info) {
 		auto &icon = _icons[info.index];
 		icon.webm = nullptr;
 		icon.lottie = nullptr;
 		icon.lifetime.destroy();
 		icon.stickerMedia = nullptr;
-		if (!info.visible) {
+		if (clearSavedFrames || !info.visible) {
 			icon.savedFrame = QImage();
 		}
 		return true;

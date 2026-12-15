@@ -35,6 +35,7 @@ struct MenuItem {
 
 void Start();
 void Shutdown();
+void TrimMemory(bool aggressive);
 int ExportAll(const QString &folder);
 
 [[nodiscard]] bool Available();

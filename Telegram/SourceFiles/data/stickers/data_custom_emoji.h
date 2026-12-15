@@ -90,6 +90,12 @@ public:
 
 	[[nodiscard]] uint64 coloredSetId() const;
 
+	// M4 (F22): drop custom emoji instances that no longer have any live
+	// Ui::CustomEmoji::Object referencing them (their decoded sprite sheets
+	// are already released on unload). "aggressive" clears all such idle
+	// instances; otherwise only ones idle for a while are evicted.
+	void trimInstances(bool aggressive);
+
 private:
 	static constexpr auto kSizeCount = int(SizeTag::kCount);
 
@@ -105,6 +111,10 @@ private:
 		std::unique_ptr<Ui::CustomEmoji::Loader> loader;
 		uint64 setId = 0;
 		bool colored = false;
+	};
+	struct InstanceBookkeeping {
+		int objects = 0;
+		crl::time lastUsed = 0;
 	};
 
 	[[nodiscard]] LoaderWithSetId createLoaderWithSetId(
@@ -153,6 +163,11 @@ private:
 			DocumentId,
 			std::unique_ptr<Ui::CustomEmoji::Instance>>,
 		kSizeCount> _instances;
+	// M4 (F22): mirrors _instances to track how many live Ui::CustomEmoji
+	// objects reference each instance and when it was last handed out.
+	std::array<
+		base::flat_map<DocumentId, InstanceBookkeeping>,
+		kSizeCount> _instanceMeta;
 	std::array<
 		base::flat_map<
 			DocumentId,

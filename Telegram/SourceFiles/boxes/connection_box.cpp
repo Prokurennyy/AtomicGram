@@ -1350,6 +1350,7 @@ void ProxiesBox::setupContent() {
 		}
 	}, inner->lifetime());
 
+	Ui::Checkbox *wsProxyCheckbox = nullptr;
 	if (Extera::WsProxy::Available()) {
 		const auto wsProxy = inner->add(
 			object_ptr<Ui::Checkbox>(
@@ -1357,6 +1358,7 @@ void ProxiesBox::setupContent() {
 				tr::lng_exd_ws_proxy(tr::now),
 				Extera::WsProxy::Enabled()),
 			st::proxyTryIPv6Padding);
+		wsProxyCheckbox = wsProxy;
 		wsProxy->checkedChanges(
 		) | rpl::on_next([](bool checked) {
 			Extera::WsProxy::SetEnabled(checked);
@@ -1450,6 +1452,13 @@ void ProxiesBox::setupContent() {
 		st::proxyRowPadding.bottom()));
 
 	_proxySettings->setChangedCallback([=](ProxyData::Settings value) {
+		if (value != ProxyData::Settings::Enabled
+			&& Extera::WsProxy::Enabled()) {
+			Extera::WsProxy::SetEnabled(false);
+			if (wsProxyCheckbox && wsProxyCheckbox->checked()) {
+				wsProxyCheckbox->setChecked(false);
+			}
+		}
 		if (!_controller->setProxySettings(value)) {
 			_proxySettings->setValue(_settings.settings());
 			addNewProxy();

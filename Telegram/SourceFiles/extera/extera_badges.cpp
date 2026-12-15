@@ -1,4 +1,5 @@
 #include "extera/extera_badges.h"
+#include "extera/maw_optimization.h"
 #include "ui/text/text_custom_emoji.h"
 #include "window/themes/window_theme.h"
 #include "ui/painter.h"
@@ -15,6 +16,8 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+
+#include <array>
 
 namespace Extera {
 namespace {
@@ -258,7 +261,7 @@ bool ApplyHashes(const QByteArray &bytes) {
 void RefreshHashes(QNetworkAccessManager *manager, bool fresh = false) {
 	auto request = FileRequest(u"trusted_hashes.json"_q, fresh);
 	const auto reply = manager->get(request);
-	QObject::connect(reply, &QNetworkReply::finished, [=] {
+	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {
 			return;
@@ -273,15 +276,20 @@ void RefreshHashes(QNetworkAccessManager *manager, bool fresh = false) {
 	});
 }
 
-[[nodiscard]] QNetworkAccessManager *&Manager() {
-	static QNetworkAccessManager *result = nullptr;
-	return result;
-}
+bool gStarted = false;
+
+struct BadgeScratchSlot {
+	QImage image;
+	uint64 lastUsed = 0;
+	bool inUse = false;
+};
+
+constexpr auto kMaxBadgeScratchSlots = 4;
 
 void RefreshOwnFromRepo(QNetworkAccessManager *manager, bool fresh) {
 	auto request = FileRequest(u"badges.json"_q, fresh);
 	const auto reply = manager->get(request);
-	QObject::connect(reply, &QNetworkReply::finished, [=] {
+	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {
 			return;
@@ -304,7 +312,7 @@ void RefreshOwn(QNetworkAccessManager *manager, bool fresh = false) {
 		QNetworkRequest::AlwaysNetwork);
 	request.setTransferTimeout(10000);
 	const auto reply = manager->get(request);
-	QObject::connect(reply, &QNetworkReply::finished, [=] {
+	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
 		reply->deleteLater();
 		const auto bytes = (reply->error() == QNetworkReply::NoError)
 			? reply->readAll()
@@ -368,24 +376,72 @@ void PaintBadgeEmoji(
 		QPainter &p,
 		not_null<Ui::Text::CustomEmoji*> emoji,
 		const Ui::Text::CustomEmojiPaintContext &context) {
+	thread_local std::array<BadgeScratchSlot, kMaxBadgeScratchSlots> scratchPool;
+	thread_local uint64 scratchTick = 0;
+
 	if (Window::Theme::IsNightMode()) {
+		for (auto &slot : scratchPool) {
+			if (!slot.inUse && !slot.image.isNull()) {
+				slot.image = QImage();
+			}
+		}
 		emoji->paint(p, context);
 		return;
 	}
 	const auto side = std::max(emoji->width(), st::emojiSize)
 		+ style::ConvertScale(4);
 	const auto ratio = style::DevicePixelRatio();
-	auto image = QImage(
-		QSize(side, side) * ratio,
-		QImage::Format_ARGB32_Premultiplied);
+	const auto targetSize = QSize(side, side) * ratio;
+
+	BadgeScratchSlot *chosen = nullptr;
+	for (auto &slot : scratchPool) {
+		if (!slot.inUse
+			&& slot.image.size() == targetSize
+			&& slot.image.format() == QImage::Format_ARGB32_Premultiplied) {
+			chosen = &slot;
+			break;
+		}
+	}
+	if (!chosen) {
+		for (auto &slot : scratchPool) {
+			if (!slot.inUse && (!chosen || slot.lastUsed < chosen->lastUsed)) {
+				chosen = &slot;
+			}
+		}
+		if (chosen) {
+			chosen->image = QImage(
+				targetSize,
+				QImage::Format_ARGB32_Premultiplied);
+		}
+	}
+
+	QImage fallback;
+	struct SlotGuard {
+		bool *flag = nullptr;
+		~SlotGuard() {
+			if (flag) {
+				*flag = false;
+			}
+		}
+	} guard;
+
+	if (chosen) {
+		chosen->inUse = true;
+		chosen->lastUsed = ++scratchTick;
+		guard.flag = &chosen->inUse;
+	} else {
+		fallback = QImage(targetSize, QImage::Format_ARGB32_Premultiplied);
+	}
+	auto &image = chosen ? chosen->image : fallback;
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
-	{
-		auto q = QPainter(&image);
-		auto copy = context;
-		copy.position = QPoint();
-		emoji->paint(q, copy);
-	}
+
+	auto q = QPainter(&image);
+	auto copy = context;
+	copy.position = QPoint();
+	emoji->paint(q, copy);
+	q.end();
+
 	auto weight = 0.;
 	auto light = 0.;
 	for (auto y = 0; y < image.height(); y += 2) {
@@ -405,22 +461,22 @@ void PaintBadgeEmoji(
 		}
 	}
 	if (weight > 0. && (light / weight) > 0.8) {
-		auto q = QPainter(&image);
+		q.begin(&image);
 		q.setCompositionMode(QPainter::CompositionMode_SourceIn);
 		const auto color = QColor(context.textColor);
 		q.fillRect(
 			QRect(0, 0, side, side),
 			color.alpha() ? color : st::windowFg->c);
+		q.end();
 	}
 	p.drawImage(context.position, image);
 }
 
 void StartBadges() {
-	static auto started = false;
-	if (started) {
+	if (gStarted) {
 		return;
 	}
-	started = true;
+	gStarted = true;
 	QFile::remove(CachePath());
 	auto own = QFile(OwnCachePath());
 	if (own.open(QIODevice::ReadOnly)) {
@@ -430,20 +486,21 @@ void StartBadges() {
 	if (hashes.open(QIODevice::ReadOnly)) {
 		ApplyHashes(hashes.readAll());
 	}
-	const auto manager = new QNetworkAccessManager(qApp);
-	Manager() = manager;
+	const auto manager = Extera::SharedNetworkManager();
 	RefreshOwn(manager);
 	RefreshHashes(manager);
-	const auto timer = new QTimer(manager);
+	const auto timer = new QTimer(qApp);
 	QObject::connect(timer, &QTimer::timeout, [=] {
-		RefreshOwn(manager);
-		RefreshHashes(manager);
+		const auto nam = Extera::SharedNetworkManager();
+		RefreshOwn(nam);
+		RefreshHashes(nam);
 	});
 	timer->start(kRefreshInterval);
 }
 
 void RefreshBadges() {
-	if (const auto manager = Manager()) {
+	if (gStarted) {
+		const auto manager = Extera::SharedNetworkManager();
 		RefreshOwn(manager, true);
 		RefreshHashes(manager, true);
 	}

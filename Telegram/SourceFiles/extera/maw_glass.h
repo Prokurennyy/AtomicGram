@@ -56,6 +56,7 @@ void PaintMd3eDecorations(
 	bool subtle = true);
 
 void InvalidateCache();
+void TrimMemory(bool aggressive);
 
 void PaintWallpaperSlice(
 	QPainter &p,

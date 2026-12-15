@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "extera/extera_config.h"
 #include "extera/maw_glass.h"
+#include "core/memory_trimmer.h"
+#include "window/themes/window_theme.h"
 #include "base/event_filter.h"
 #include "ui/widgets/buttons.h"
 #include <QtGui/QPainterPath>
@@ -615,6 +617,7 @@ void MainWindow::handleStateChanged(Qt::WindowState state) {
 	stateChangedHook(state);
 	updateControlsGeometry();
 	if (state == Qt::WindowMinimized) {
+		Core::ScheduleMemoryTrim(true, crl::time(3000));
 		controller().updateIsActiveBlur();
 	} else {
 		controller().updateIsActiveFocus();
@@ -652,6 +655,7 @@ void MainWindow::handleVisibleChanged(bool visible) {
 }
 
 void MainWindow::showFromTray() {
+	Core::CancelScheduledMemoryTrim();
 	InvokeQueued(this, [=] {
 		updateGlobalMenu();
 	});
@@ -752,15 +756,19 @@ void MainWindow::refreshTitleWidget() {
 						p.setRenderHint(QPainter::Antialiasing);
 						const auto r = QRectF(btn->rect());
 						const auto hovered = btn->rect().contains(btn->mapFromGlobal(QCursor::pos()));
+						const auto dark = Window::Theme::IsNightMode();
 						if (hovered) {
 							p.setPen(Qt::NoPen);
 							p.setBrush(isClose
 								? QColor(232, 17, 35, 200)
-								: QColor(255, 255, 255, 28));
+								: (dark ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 20)));
 							p.drawRoundedRect(r.adjusted(2., 2., -2., -2.), 6., 6.);
 						}
 						const auto c = r.center();
-						QPen pen(QColor(255, 255, 255, hovered ? 255 : 225), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+						const auto fg = (dark || (isClose && hovered))
+							? QColor(255, 255, 255, hovered ? 255 : 225)
+							: QColor(24, 24, 28, hovered ? 255 : 200);
+						QPen pen(fg, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
 						p.setPen(pen);
 						p.setBrush(Qt::NoBrush);
 						if (isClose) {
@@ -1232,6 +1240,7 @@ bool MainWindow::minimizeToTray() {
 	}
 
 	closeWithoutDestroy();
+	Core::ScheduleMemoryTrim(true, crl::time(1200));
 	controller().updateIsActiveBlur();
 	updateGlobalMenu();
 	return true;

@@ -417,6 +417,19 @@ void SyncSpinTimer() {
 	return path;
 }
 
+[[nodiscard]] QSize ProceduralSize(const QSize &windowSize) {
+	if (windowSize.isEmpty()) {
+		return QSize();
+	}
+	const auto w = std::min(
+		windowSize.width(),
+		std::max(320, (windowSize.width() + 1) / 2));
+	const auto h = std::min(
+		windowSize.height(),
+		std::max(200, (windowSize.height() + 1) / 2));
+	return QSize(std::max(1, w), std::max(1, h));
+}
+
 [[nodiscard]] const QImage &EnsureWallpaper(const QSize &windowSize, bool blurred) {
 	auto &c = Cache();
 	const auto bg = Window::Theme::Background();
@@ -445,16 +458,7 @@ void SyncSpinTimer() {
 		&& (c.nightMode == night)
 		&& (c.md3eMode == md3e)
 		&& (c.accent == accent);
-	if (metaMatch) {
-		if (!blurred && !c.crisp.isNull()) {
-			return c.crisp;
-		}
-		if (blurred && !c.blurred.isNull()) {
-			return c.blurred;
-		}
-	}
-
-	if (!metaMatch || c.crisp.isNull()) {
+	if (!metaMatch) {
 		c.windowSize = windowSize;
 		c.sourceSize = prepared.size();
 		c.cacheKey = key;
@@ -462,50 +466,69 @@ void SyncSpinTimer() {
 		c.nightMode = night;
 		c.md3eMode = md3e;
 		c.accent = accent;
+		c.crisp = QImage();
 		c.blurred = QImage();
-
-		if (windowSize.isEmpty()) {
-			c.crisp = QImage();
-			return c.crisp;
-		}
-
-		QImage base;
-		if (md3e) {
-			base = GenerateMd3eWallpaper(windowSize, accent, night);
-		} else if (IsPhotoWallpaper(prepared)) {
-			const auto scaled = prepared.scaled(
-				windowSize,
-				Qt::KeepAspectRatioByExpanding,
-				Qt::SmoothTransformation);
-			const auto x = std::max(0, (scaled.width() - windowSize.width()) / 2);
-			const auto y = std::max(0, (scaled.height() - windowSize.height()) / 2);
-			base = scaled.copy(x, y, windowSize.width(), windowSize.height())
-				.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-		} else {
-			base = GenerateAtmosphericBase(windowSize, accent, night);
-		}
-		c.crisp = std::move(base);
 	}
-
-	if (!blurred) {
+	if (windowSize.isEmpty()) {
 		return c.crisp;
 	}
-	if (blur > 0) {
-		const auto factor = std::clamp(blur / 8., 1.5, 6.0);
-		const auto smallSize = QSize(
-			std::max(16, int(windowSize.width() / factor)),
-			std::max(16, int(windowSize.height() / factor)));
-		auto small = c.crisp.scaled(
-			smallSize,
-			Qt::IgnoreAspectRatio,
-			Qt::FastTransformation);
-		const auto passes = std::clamp((blur + 11) / 12, 1, 4);
-		for (auto i = 0; i < passes; ++i) {
-			small = Images::Blur(std::move(small), true);
+
+	const auto makeCrisp = [&](const QSize &targetSize, bool useProceduralScale) -> QImage {
+		if (md3e) {
+			return GenerateMd3eWallpaper(
+				useProceduralScale ? ProceduralSize(targetSize) : targetSize,
+				accent,
+				night);
+		} else if (IsPhotoWallpaper(prepared)) {
+			const auto scaled = prepared.scaled(
+				targetSize,
+				Qt::KeepAspectRatioByExpanding,
+				Qt::SmoothTransformation);
+			const auto x = std::max(0, (scaled.width() - targetSize.width()) / 2);
+			const auto y = std::max(0, (scaled.height() - targetSize.height()) / 2);
+			return scaled.copy(x, y, targetSize.width(), targetSize.height())
+				.convertToFormat(QImage::Format_ARGB32_Premultiplied);
 		}
-		c.blurred = std::move(small);
-	} else {
-		c.blurred = c.crisp;
+		return GenerateAtmosphericBase(
+			useProceduralScale ? ProceduralSize(targetSize) : targetSize,
+			accent,
+			night);
+	};
+
+	if (!blurred) {
+		if (c.crisp.isNull()) {
+			if (blur == 0 && !c.blurred.isNull()
+				&& (md3e || !IsPhotoWallpaper(prepared) || c.blurred.size() == windowSize)) {
+				c.crisp = c.blurred;
+			} else {
+				c.crisp = makeCrisp(windowSize, true);
+			}
+		}
+		return c.crisp;
+	}
+
+	if (c.blurred.isNull()) {
+		if (blur > 0) {
+			const auto factor = std::clamp(blur / 8., 1.5, 6.0);
+			const auto smallSize = QSize(
+				std::max(16, int(windowSize.width() / factor)),
+				std::max(16, int(windowSize.height() / factor)));
+			auto small = !c.crisp.isNull()
+				? c.crisp.scaled(
+					smallSize,
+					Qt::IgnoreAspectRatio,
+					Qt::FastTransformation)
+				: makeCrisp(smallSize, false);
+			const auto passes = std::clamp((blur + 11) / 12, 1, 4);
+			for (auto i = 0; i < passes; ++i) {
+				small = Images::Blur(std::move(small), true);
+			}
+			c.blurred = std::move(small);
+		} else {
+			c.blurred = !c.crisp.isNull()
+				? c.crisp
+				: makeCrisp(windowSize, true);
+		}
 	}
 	return c.blurred;
 }
@@ -526,8 +549,21 @@ struct AccentPreset {
 	QString hex;
 };
 
+[[nodiscard]] bool IsRussianUi() {
+	const auto s = tr::lng_menu_settings(tr::now);
+	return s.contains(QChar(0x041D)) || s.contains(QChar(0x043D));
+}
+
 [[nodiscard]] const std::vector<AccentPreset> &AccentPresets() {
-	static const auto list = std::vector<AccentPreset>{
+	static const auto listRu = std::vector<AccentPreset>{
+		{ QString::fromUtf8("\xD0\xA4\xD0\xB8\xD0\xBE\xD0\xBB\xD0\xB5\xD1\x82\xD0\xBE\xD0\xB2\xD1\x8B\xD0\xB9"), u"#9B72F2"_q },
+		{ QString::fromUtf8("\xD0\xA2\xD1\x91\xD0\xBF\xD0\xBB\xD1\x8B\xD0\xB9 \xD0\xBF\xD0\xB5\xD1\x80\xD1\x81\xD0\xB8\xD0\xBA"), u"#E89B82"_q },
+		{ QString::fromUtf8("\xD0\xAF\xD0\xB3\xD0\xBE\xD0\xB4\xD0\xBD\xD0\xB0\xD1\x8F \xD1\x80\xD0\xBE\xD0\xB7\xD0\xB0"), u"#D48C9E"_q },
+		{ QString::fromUtf8("\xD0\x9C\xD1\x8F\xD1\x82\xD0\xBD\xD1\x8B\xD0\xB9 \xD1\x88\xD0\xB0\xD0\xBB\xD1\x84\xD0\xB5\xD0\xB9"), u"#7DAEA3"_q },
+		{ QString::fromUtf8("\xD0\x9D\xD0\xB5\xD0\xB1\xD0\xB5\xD1\x81\xD0\xBD\xD1\x8B\xD0\xB9"), u"#6BA3D6"_q },
+		{ QString::fromUtf8("\xD0\x9F\xD1\x8B\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB0\xD1\x8F \xD1\x81\xD0\xB8\xD1\x80\xD0\xB5\xD0\xBD\xD1\x8C"), u"#A6979C"_q },
+	};
+	static const auto listEn = std::vector<AccentPreset>{
 		{ u"Expressive Violet"_q, u"#9B72F2"_q },
 		{ u"Warm Peach"_q, u"#E89B82"_q },
 		{ u"Berry Rose"_q, u"#D48C9E"_q },
@@ -535,7 +571,7 @@ struct AccentPreset {
 		{ u"Ocean Sky"_q, u"#6BA3D6"_q },
 		{ u"Dusty Mauve"_q, u"#A6979C"_q },
 	};
-	return list;
+	return IsRussianUi() ? listRu : listEn;
 }
 
 } // namespace
@@ -822,6 +858,46 @@ void InvalidateCache() {
 	Cache() = BlurCache{};
 }
 
+void TrimMemory(bool aggressive) {
+	const auto agg = aggressive || Extera::Bool(u"maw_opt_aggressive_gc"_q);
+	auto &c = Cache();
+	if (agg) {
+		c = BlurCache{};
+	} else {
+		if (!ShouldUseAtmosphericWallpaper()) {
+			c.crisp = QImage();
+		}
+		if (Md3ExpressiveMode()
+			|| BaseMd3Mode()
+			|| !Enabled()
+			|| !UnifiedBackground()
+			|| Extera::Bool(u"maw_opt_lite_glass"_q)) {
+			c.blurred = QImage();
+		}
+		if (c.crisp.isNull() && c.blurred.isNull()) {
+			c = BlurCache{};
+		}
+	}
+
+	auto &targets = Md3eTargets();
+	const auto now = crl::now();
+	auto writeIdx = size_t(0);
+	for (auto i = size_t(0); i < targets.size(); ++i) {
+		const auto &entry = targets[i];
+		const auto w = entry.widget.data();
+		if (!w || (now - entry.lastSeen) > crl::time(4000) || (agg && !w->isVisible())) {
+			continue;
+		}
+		targets[writeIdx++] = entry;
+	}
+	targets.resize(writeIdx);
+	if (agg || targets.capacity() > 16) {
+		targets.shrink_to_fit();
+	}
+	SyncMd3eWallpaperTimer();
+	SyncSpinTimer();
+}
+
 QColor BlendColors(QColor a, QColor b, float64 t) {
 	t = std::clamp(t, 0., 1.);
 	return QColor(
@@ -860,6 +936,9 @@ void PaintWallpaperSlice(
 			}
 			p.drawImage(rect, img, src);
 		} else {
+			if (!QRect(QPoint(), windowSize).contains(QRect(origin, rect.size()))) {
+				p.fillRect(rect, st::windowBg->c);
+			}
 			const auto sx = qreal(img.width()) / std::max(1, windowSize.width());
 			const auto sy = qreal(img.height()) / std::max(1, windowSize.height());
 			const auto srcF = QRectF(
@@ -1492,7 +1571,7 @@ void BuildSettingsContent(
 			const auto labels = std::array<QString, 3>{
 				tr::lng_exd_anim_off(tr::now),
 				tr::lng_exd_anim_smooth(tr::now),
-				u"Expressive"_q,
+				IsRussianUi() ? QString::fromUtf8("\xD0\xAD\xD0\xBA\xD1\x81\xD0\xBF\xD1\x80\xD0\xB5\xD1\x81\xD1\x81\xD0\xB8\xD0\xB2\xD0\xBD\xD0\xB0\xD1\x8F") : u"Expressive"_q,
 			};
 			for (auto i = 0; i < 3; ++i) {
 				const auto cell = QRectF(i * cellW + 2.5, 2., cellW - 5., animStrip->height() - 4.);

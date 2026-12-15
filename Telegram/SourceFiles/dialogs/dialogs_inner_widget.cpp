@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/style/style_core.h"
 #include "dialogs/dialogs_inner_widget.h"
 #include "extera/maw_motion.h"
+#include <QtCore/QPointer>
+#include <algorithm>
 #include <unordered_map>
 
 #include "extera/extera_streamer.h"
@@ -155,6 +157,15 @@ constexpr auto kStartDragToFilterThresholdX = kStartReorderThreshold;
 constexpr auto kStartDragToFilterThresholdY = 75;
 constexpr auto kQueryPreviewLimit = 32;
 constexpr auto kPreviewPostsLimit = 3;
+// M4 (F26): bound painted-row cache growth during long scrolls; the full
+// off-screen sweep runs from trimOffscreenCaches() on idle/minimize.
+constexpr auto kMaxCachedRows = 60;
+constexpr auto kOffscreenTrimPages = 3;
+
+std::vector<QPointer<InnerWidget>> &LiveDialogsWidgets() {
+	static std::vector<QPointer<InnerWidget>> result;
+	return result;
+}
 
 [[nodiscard]] uint64 RowsCacheKey(Entry *entry) {
 	return uint64(reinterpret_cast<quintptr>(entry));
@@ -438,6 +449,7 @@ InnerWidget::InnerWidget(
 	+ st::defaultDialogRow.padding.left())
 , _childListShown(std::move(childListShown))
 , _freezeTimer([=] { _shownList->unfreeze(); update(); }) {
+	LiveDialogsWidgets().push_back(this);
 	setAttribute(Qt::WA_OpaquePaintEvent, true);
 	setAccessibleName(tr::lng_recent_chats(tr::now));
 
@@ -4909,6 +4921,8 @@ void InnerWidget::appendToFiltered(Key key) {
 }
 
 InnerWidget::~InnerWidget() {
+	auto &live = LiveDialogsWidgets();
+	live.erase(std::remove(live.begin(), live.end(), this), live.end());
 	unfreezeShownList(false);
 	session().data().stories().decrementPreloadingMainSources();
 	clearSearchResults();
@@ -5144,6 +5158,33 @@ rpl::producer<> InnerWidget::refreshHashtagsRequests() const {
 	return _refreshHashtagsRequests.events();
 }
 
+void InnerWidget::TrimAllOffscreenCaches(bool aggressive) {
+	auto &live = LiveDialogsWidgets();
+	for (auto i = live.begin(); i != live.end();) {
+		if (i->isNull()) {
+			i = live.erase(i);
+			continue;
+		}
+		(*i)->trimOffscreenCaches(aggressive);
+		++i;
+	}
+}
+
+void InnerWidget::trimOffscreenCaches(bool aggressive) {
+	const auto visibleHeight = _visibleBottom - _visibleTop;
+	const auto pages = aggressive ? 1 : kOffscreenTrimPages;
+	const auto from = _visibleTop - pages * visibleHeight;
+	const auto till = _visibleBottom + pages * visibleHeight;
+	for (const auto row : *_shownList) {
+		const auto rowTop = row->top();
+		const auto rowBottom = rowTop + row->height();
+		if (rowBottom < from || rowTop > till) {
+			row->clearOffscreenCaches();
+			_cachedRows.erase(RowsCacheKey(row->entry()));
+		}
+	}
+}
+
 void InnerWidget::visibleTopBottomUpdated(
 		int visibleTop,
 		int visibleBottom) {
@@ -5153,6 +5194,11 @@ void InnerWidget::visibleTopBottomUpdated(
 	}
 	_visibleTop = visibleTop;
 	_visibleBottom = visibleBottom;
+	// M4 (F26): cheap O(1) bound so painted-row QImages can't grow without
+	// limit while scrolling; visible rows repaint from peer data on demand.
+	if (_cachedRows.size() > kMaxCachedRows) {
+		_cachedRows.clear();
+	}
 	preloadRowsData();
 	const auto loadTill = _visibleTop
 		+ PreloadHeightsCount * (_visibleBottom - _visibleTop);

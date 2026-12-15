@@ -128,9 +128,8 @@ private:
 	};
 
 	void onTick();
-	void ensureSprites();
 	void rebuildCats();
-	[[nodiscard]] const QPixmap &pixmapFor(int skinIndex, float heightPx, qreal dpr);
+	[[nodiscard]] QPixmap pixmapFor(int skinIndex, float heightPx, qreal dpr);
 
 	[[nodiscard]] float baseY() const;
 	[[nodiscard]] float groundY(float x) const;
@@ -184,15 +183,6 @@ private:
 	std::vector<Treat> _treats;
 	SceneState _scene;
 
-	std::array<QPixmap, 3> _rawSprites;
-	struct CachedPixmap {
-		int skin = -1;
-		int heightPx = 0;
-		qreal dpr = 1.;
-		QPixmap pixmap;
-	};
-	std::vector<CachedPixmap> _scaledCache;
-
 	QPainterPath _heartPath;
 	QPainterPath _fishPath;
 	QRect _lastDirty;
@@ -225,5 +215,11 @@ private:
 };
 
 void ShowCatNotification(const QString &sender, const QString &message);
+
+namespace Cats {
+
+void TrimMemory();
+
+} // namespace Cats
 
 } // namespace Extera

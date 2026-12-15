@@ -34,6 +34,7 @@
 #include <QtGui/QPaintEvent>
 #include <QtGui/QPainter>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace Extera {
@@ -41,6 +42,123 @@ namespace {
 
 constexpr auto kPi = 3.14159265358979323846f;
 constexpr auto kFrameMs = 33;
+constexpr auto kMaxScaledCacheEntries = 16;
+constexpr auto kRawSpriteReleaseDelayMs = 3000;
+
+struct SharedCachedPixmap {
+	int skin = -1;
+	int heightPx = 0;
+	qreal dpr = 1.;
+	uint64 lastUsed = 0;
+	QPixmap pixmap;
+};
+
+struct SharedCatState {
+	std::array<QPixmap, 3> rawSprites;
+	std::array<float, 3> aspects = { 0.f, 0.f, 0.f };
+	std::vector<SharedCachedPixmap> scaledCache;
+	QPointer<QTimer> rawReleaseTimer;
+	QPointer<QWidget> popup;
+	Fn<void()> clearPopupSprite;
+	uint64 tick = 0;
+	int activeComposers = 0;
+};
+
+[[nodiscard]] SharedCatState &Shared() {
+	static auto state = SharedCatState();
+	static bool quitConnected = false;
+	if (!quitConnected) {
+		if (const auto app = QCoreApplication::instance()) {
+			quitConnected = true;
+			QObject::connect(app, &QCoreApplication::aboutToQuit, app, [] {
+				Cats::TrimMemory();
+				auto &shared = Shared();
+				if (shared.popup) {
+					shared.popup->deleteLater();
+				}
+			});
+		}
+	}
+	return state;
+}
+
+[[nodiscard]] const QPixmap &EnsureRawSprite(int skinIndex) {
+	const auto idx = std::clamp(skinIndex, 0, 2);
+	auto &shared = Shared();
+	if (shared.rawSprites[idx].isNull()) {
+		static const auto kPaths = std::array<QString, 3>{
+			u":/gui/art/cats/cat_fat.png"_q,
+			u":/gui/art/cats/cat_round.png"_q,
+			u":/gui/art/cats/cat_sit.png"_q,
+		};
+		shared.rawSprites[idx] = QPixmap(kPaths[idx]);
+		if (!shared.rawSprites[idx].isNull()
+			&& shared.rawSprites[idx].height() > 0
+			&& shared.aspects[idx] <= 0.f) {
+			shared.aspects[idx] = float(shared.rawSprites[idx].width())
+				/ float(shared.rawSprites[idx].height());
+		}
+	}
+	if (!shared.rawSprites[idx].isNull() && QApplication::instance()) {
+		if (!shared.rawReleaseTimer) {
+			shared.rawReleaseTimer = new QTimer(QApplication::instance());
+			shared.rawReleaseTimer->setSingleShot(true);
+			QObject::connect(
+				shared.rawReleaseTimer.data(),
+				&QTimer::timeout,
+				QApplication::instance(),
+				[] {
+					Shared().rawSprites = {};
+				});
+		}
+		shared.rawReleaseTimer->start(kRawSpriteReleaseDelayMs);
+	}
+	return shared.rawSprites[idx];
+}
+
+[[nodiscard]] float SharedAspect(int skinIndex) {
+	const auto idx = std::clamp(skinIndex, 0, 2);
+	auto &shared = Shared();
+	if (shared.aspects[idx] <= 0.f) {
+		(void)EnsureRawSprite(idx);
+	}
+	return (shared.aspects[idx] > 0.f) ? shared.aspects[idx] : 1.f;
+}
+
+[[nodiscard]] QPixmap SharedPixmapFor(int skinIndex, float heightPx, qreal dpr) {
+	const auto idx = std::clamp(skinIndex, 0, 2);
+	const auto targetH = std::max(12, int(std::round(heightPx)));
+	auto &shared = Shared();
+	for (auto &entry : shared.scaledCache) {
+		if (entry.skin == idx
+			&& entry.heightPx == targetH
+			&& std::abs(entry.dpr - dpr) < 0.01) {
+			entry.lastUsed = ++shared.tick;
+			return entry.pixmap;
+		}
+	}
+	const auto &raw = EnsureRawSprite(idx);
+	if (raw.isNull()) {
+		return QPixmap();
+	}
+	const auto physH = std::max(12, int(std::round(targetH * dpr)));
+	const auto physW = std::max(12, int(std::round(physH * SharedAspect(idx))));
+	auto scaled = raw.scaled(physW, physH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+	scaled.setDevicePixelRatio(dpr);
+	if (int(shared.scaledCache.size()) >= kMaxScaledCacheEntries) {
+		auto victim = std::min_element(
+			shared.scaledCache.begin(),
+			shared.scaledCache.end(),
+			[](const SharedCachedPixmap &a, const SharedCachedPixmap &b) {
+				return a.lastUsed < b.lastUsed;
+			});
+		if (victim != shared.scaledCache.end()) {
+			shared.scaledCache.erase(victim);
+		}
+	}
+	shared.scaledCache.push_back({ idx, targetH, dpr, ++shared.tick, scaled });
+	return scaled;
+}
 
 [[nodiscard]] float Smooth(float v) {
 	const auto k = std::clamp(v, 0.f, 1.f);
@@ -86,6 +204,7 @@ CatsOnComposer::CatsOnComposer(not_null<QWidget*> parent, QWidget *field)
 : Ui::RpWidget(parent)
 , _field(field)
 , _rng(std::random_device{}()) {
+	++Shared().activeComposers;
 	setAttribute(Qt::WA_NoSystemBackground, true);
 	setAttribute(Qt::WA_TransparentForMouseEvents, true);
 	setFocusPolicy(Qt::NoFocus);
@@ -104,7 +223,6 @@ CatsOnComposer::CatsOnComposer(not_null<QWidget*> parent, QWidget *field)
 	_fishPath.cubicTo(-0.2, 0.3, 0.3, 0.32, 0.5, 0.);
 	_fishPath.closeSubpath();
 
-	ensureSprites();
 	reloadConfig();
 
 	if (parent) {
@@ -139,7 +257,8 @@ CatsOnComposer::CatsOnComposer(not_null<QWidget*> parent, QWidget *field)
 			this,
 			[=](Qt::ApplicationState state) {
 				if (state == Qt::ApplicationActive) {
-					if (isVisible() && !_timer.isActive()) {
+					const auto win = window();
+					if (isVisible() && (!win || !win->isMinimized()) && !_timer.isActive()) {
 						_lastNs = 0;
 						_timer.start();
 					}
@@ -169,21 +288,27 @@ CatsOnComposer::~CatsOnComposer() {
 	if (_field) {
 		_field->removeEventFilter(this);
 	}
-}
-
-void CatsOnComposer::ensureSprites() {
-	if (_rawSprites[0].isNull()) {
-		_rawSprites[0] = QPixmap(u":/gui/art/cats/cat_fat.png"_q);
-	}
-	if (_rawSprites[1].isNull()) {
-		_rawSprites[1] = QPixmap(u":/gui/art/cats/cat_round.png"_q);
-	}
-	if (_rawSprites[2].isNull()) {
-		_rawSprites[2] = QPixmap(u":/gui/art/cats/cat_sit.png"_q);
+	auto &shared = Shared();
+	shared.activeComposers = std::max(0, shared.activeComposers - 1);
+	if (shared.activeComposers <= 0 || !Enabled()) {
+		Cats::TrimMemory();
 	}
 }
 
 void CatsOnComposer::reloadConfig() {
+	if (!Enabled()) {
+		_timer.stop();
+		_lastNs = 0;
+		_cats.clear();
+		_parts.clear();
+		_treats.clear();
+		_scene = SceneState{};
+		_grabbed = -1;
+		_lastDirty = QRect();
+		hide();
+		Cats::TrimMemory();
+		return;
+	}
 	_skinMode = std::clamp(Extera::Int(u"cats_skin"_q), 0, 3);
 	_count = std::clamp(Extera::Int(u"cats_count"_q), 1, 12);
 	_sizeMul = std::clamp(Extera::Int(u"cats_size"_q), 40, 160) / 100.f;
@@ -285,37 +410,12 @@ void CatsOnComposer::syncWithField(QWidget *field) {
 	update();
 }
 
-const QPixmap &CatsOnComposer::pixmapFor(int skinIndex, float heightPx, qreal dpr) {
-	const auto idx = std::clamp(skinIndex, 0, 2);
-	const auto targetH = std::max(12, int(std::round(heightPx)));
-	for (const auto &entry : _scaledCache) {
-		if (entry.skin == idx
-			&& entry.heightPx == targetH
-			&& std::abs(entry.dpr - dpr) < 0.01) {
-			return entry.pixmap;
-		}
-	}
-	const auto &raw = _rawSprites[idx];
-	if (raw.isNull()) {
-		return raw;
-	}
-	const auto physH = std::max(12, int(std::round(targetH * dpr)));
-	const auto physW = std::max(12, int(std::round(physH * catAspect(idx))));
-	auto scaled = raw.scaled(physW, physH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-	scaled.setDevicePixelRatio(dpr);
-	if (_scaledCache.size() > 48) {
-		_scaledCache.erase(_scaledCache.begin(), _scaledCache.begin() + 16);
-	}
-	_scaledCache.push_back({ idx, targetH, dpr, std::move(scaled) });
-	return _scaledCache.back().pixmap;
+QPixmap CatsOnComposer::pixmapFor(int skinIndex, float heightPx, qreal dpr) {
+	return SharedPixmapFor(skinIndex, heightPx, dpr);
 }
 
 float CatsOnComposer::catAspect(int skinIndex) const {
-	const auto &raw = _rawSprites[std::clamp(skinIndex, 0, 2)];
-	if (raw.isNull() || raw.height() <= 0) {
-		return 1.f;
-	}
-	return float(raw.width()) / float(raw.height());
+	return SharedAspect(skinIndex);
 }
 
 float CatsOnComposer::baseY() const {
@@ -373,6 +473,20 @@ int CatsOnComposer::hit(QPointF pos) const {
 
 bool CatsOnComposer::eventFilter(QObject *watched, QEvent *event) {
 	const auto type = event->type();
+	if (type == QEvent::WindowStateChange) {
+		if (const auto win = window(); win && watched == win) {
+			if (win->isMinimized()) {
+				_timer.stop();
+				_lastNs = 0;
+				Cats::TrimMemory();
+			} else if (isVisible()
+				&& QApplication::applicationState() == Qt::ApplicationActive
+				&& !_timer.isActive()) {
+				_lastNs = 0;
+				_timer.start();
+			}
+		}
+	}
 	if (watched == _field
 		&& (type == QEvent::Resize
 			|| type == QEvent::Move
@@ -1108,12 +1222,17 @@ void CatsOnComposer::updateParts(float dt) {
 
 void CatsOnComposer::onTick() {
 	const auto win = window();
+	if (win && win->isMinimized()) {
+		_timer.stop();
+		_lastNs = 0;
+		Cats::TrimMemory();
+		return;
+	}
 	if (!isVisible()
 		|| width() <= 0
 		|| height() <= 0
 		|| !win
 		|| !win->isVisible()
-		|| win->isMinimized()
 		|| QApplication::applicationState() != Qt::ApplicationActive) {
 		_lastNs = 0;
 		return;
@@ -1253,7 +1372,7 @@ void CatsOnComposer::drawCat(QPainter &p, const Cat &cat, QRect &) {
 	}
 
 	const auto dpr = devicePixelRatioF();
-	const auto &sprite = pixmapFor(cat.skinIndex, cat.h, dpr);
+	const auto sprite = pixmapFor(cat.skinIndex, cat.h, dpr);
 	if (sprite.isNull()) {
 		return;
 	}
@@ -1552,6 +1671,7 @@ public:
 	CatNotifyPopup();
 
 	void showMessage(const QString &sender, const QString &message);
+	void clearCachedSprite();
 
 protected:
 	void paintEvent(QPaintEvent *e) override;
@@ -1560,8 +1680,12 @@ protected:
 private:
 	void updatePlacement();
 	void startHide();
+	void prepareSprite();
 
-	std::array<QPixmap, 3> _sprites;
+	QPixmap _scaledSprite;
+	int _scaledSkin = -1;
+	int _scaledSize = 0;
+	qreal _scaledDpr = 0.;
 	int _skinIndex = 0;
 	QString _sender;
 	QString _message;
@@ -1584,10 +1708,6 @@ CatNotifyPopup::CatNotifyPopup()
 	setAttribute(Qt::WA_ShowWithoutActivating);
 	Ui::Platform::InitOnTopPanel(this);
 
-	_sprites[0] = QPixmap(u":/gui/art/cats/cat_fat.png"_q);
-	_sprites[1] = QPixmap(u":/gui/art/cats/cat_round.png"_q);
-	_sprites[2] = QPixmap(u":/gui/art/cats/cat_sit.png"_q);
-
 	setFixedSize(style::ConvertScale(340), style::ConvertScale(154));
 	setCursor(style::cur_pointer);
 
@@ -1595,6 +1715,38 @@ CatNotifyPopup::CatNotifyPopup()
 	connect(&_hideTimer, &QTimer::timeout, this, [=] {
 		startHide();
 	});
+}
+
+void CatNotifyPopup::prepareSprite() {
+	const auto idx = std::clamp(_skinIndex, 0, 2);
+	const auto catSize = style::ConvertScale(86);
+	const auto dpr = style::DevicePixelRatio();
+	if (!_scaledSprite.isNull()
+		&& _scaledSkin == idx
+		&& _scaledSize == catSize
+		&& std::abs(_scaledDpr - dpr) < 0.01) {
+		return;
+	}
+	const auto &raw = EnsureRawSprite(idx);
+	if (raw.isNull()) {
+		clearCachedSprite();
+		return;
+	}
+	_scaledSprite = raw.scaled(
+		QSize(catSize, catSize) * dpr,
+		Qt::KeepAspectRatio,
+		Qt::SmoothTransformation);
+	_scaledSprite.setDevicePixelRatio(dpr);
+	_scaledSkin = idx;
+	_scaledSize = catSize;
+	_scaledDpr = dpr;
+}
+
+void CatNotifyPopup::clearCachedSprite() {
+	_scaledSprite = QPixmap();
+	_scaledSkin = -1;
+	_scaledSize = 0;
+	_scaledDpr = 0.;
 }
 
 void CatNotifyPopup::updatePlacement() {
@@ -1623,6 +1775,7 @@ void CatNotifyPopup::showMessage(
 	_skinIndex = int(QRandomGenerator::global()->bounded(3));
 	_hiding = false;
 	_hideTimer.start(3800);
+	prepareSprite();
 
 	PlayMeowSound();
 
@@ -1636,6 +1789,7 @@ void CatNotifyPopup::showMessage(
 		update();
 		if (!_a_show.animating() && _hiding) {
 			hide();
+			clearCachedSprite();
 		}
 	}, 0., 1., 240, anim::easeOutBack);
 	updatePlacement();
@@ -1654,6 +1808,7 @@ void CatNotifyPopup::startHide() {
 		update();
 		if (!_a_show.animating() && _hiding) {
 			hide();
+			clearCachedSprite();
 		}
 	}, 1., 0., 200, anim::easeOutCubic);
 }
@@ -1672,7 +1827,6 @@ void CatNotifyPopup::paintEvent(QPaintEvent *e) {
 	const auto catSize = style::ConvertScale(86);
 	const auto catX = width() - catSize - style::ConvertScale(6);
 	const auto catY = height() - catSize;
-	const auto catRect = QRect(catX, catY, catSize, catSize);
 
 	const auto bubbleLeft = style::ConvertScale(6);
 	const auto bubbleTop = style::ConvertScale(8);
@@ -1724,21 +1878,22 @@ void CatNotifyPopup::paintEvent(QPaintEvent *e) {
 		Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
 		_message);
 
-	const auto &sprite = _sprites[std::clamp(_skinIndex, 0, 2)];
-	if (!sprite.isNull()) {
-		const auto scaled = sprite.scaled(
-			catRect.size() * style::DevicePixelRatio(),
-			Qt::KeepAspectRatio,
-			Qt::SmoothTransformation);
-		const auto drawW = scaled.width() / style::DevicePixelRatio();
-		const auto drawH = scaled.height() / style::DevicePixelRatio();
+	const auto dpr = style::DevicePixelRatio();
+	if (_scaledSprite.isNull()
+		|| _scaledSize != catSize
+		|| std::abs(_scaledDpr - dpr) >= 0.01) {
+		prepareSprite();
+	}
+	if (!_scaledSprite.isNull()) {
+		const auto drawW = int(std::round(_scaledSprite.width() / dpr));
+		const auto drawH = int(std::round(_scaledSprite.height() / dpr));
 		p.drawPixmap(
 			QRect(
 				catX + (catSize - drawW) / 2,
 				height() - drawH,
 				drawW,
 				drawH),
-			scaled);
+			_scaledSprite);
 	}
 }
 
@@ -1748,11 +1903,35 @@ void ShowCatNotification(const QString &sender, const QString &message) {
 	if (!Extera::Bool(u"cat_notify"_q)) {
 		return;
 	}
-	static QPointer<CatNotifyPopup> popup;
+	auto &shared = Shared();
+	auto *popup = static_cast<CatNotifyPopup*>(shared.popup.data());
 	if (!popup) {
 		popup = new CatNotifyPopup();
+		shared.popup = popup;
+		shared.clearPopupSprite = [p = QPointer<CatNotifyPopup>(popup)] {
+			if (p && !p->isVisible()) {
+				p->clearCachedSprite();
+			}
+		};
 	}
 	popup->showMessage(sender, message);
 }
+
+namespace Cats {
+
+void TrimMemory() {
+	auto &shared = Shared();
+	if (shared.rawReleaseTimer && shared.rawReleaseTimer->isActive()) {
+		shared.rawReleaseTimer->stop();
+	}
+	shared.rawSprites = {};
+	shared.scaledCache.clear();
+	shared.scaledCache.shrink_to_fit();
+	if (shared.clearPopupSprite) {
+		shared.clearPopupSprite();
+	}
+}
+
+} // namespace Cats
 
 } // namespace Extera

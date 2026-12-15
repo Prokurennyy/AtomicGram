@@ -3,6 +3,8 @@
 #include "core/file_utilities.h"
 #include "extera/extera_config.h"
 #include "extera/maw_glass.h"
+#include "extera/maw_optimization.h"
+#include "extera/maw_video_bg.h"
 #include "lang/lang_keys.h"
 #include "settings.h"
 #include "styles/style_boxes.h"
@@ -456,11 +458,6 @@ struct PresetEntry {
 		return {};
 	}
 	return ParseCatalogJson(file.read(kMaxPresetBytes * 4));
-}
-
-[[nodiscard]] QNetworkAccessManager *Network() {
-	static const auto result = new QNetworkAccessManager(qApp);
-	return result;
 }
 
 void ShowPresetPreviewBox(
@@ -1051,6 +1048,7 @@ bool ApplySafe(const QJsonObject &safe, bool createBackup) {
 	cfg.saveNow();
 	Maw::Glass::SyncMd3Palette();
 	Maw::Glass::InvalidateCache();
+	Maw::VideoBg::Reload();
 	RepaintAllWindows();
 	return true;
 }
@@ -1391,7 +1389,7 @@ void ShowStore(not_null<Window::SessionController*> controller) {
 		auto req = QNetworkRequest(QUrl(kCatalogUrl));
 		req.setTransferTimeout(10000);
 		req.setRawHeader("User-Agent", "MawGram/0.6.8");
-		const auto reply = Network()->get(req);
+		const auto reply = Extera::SharedNetworkManager()->get(req);
 		QObject::connect(reply, &QNetworkReply::finished, [=] {
 			reply->deleteLater();
 			if (!guard) {

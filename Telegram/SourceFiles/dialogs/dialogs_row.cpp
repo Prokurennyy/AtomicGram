@@ -416,6 +416,17 @@ Row::~Row() {
 	clearTopicJumpRipple();
 }
 
+void Row::clearOffscreenCaches() {
+	auto &view = userpicView();
+	view.cached = QImage();
+	view.cloud.reset();
+	if (_cornerBadgeUserpic) {
+		_cornerBadgeUserpic->frame = QImage();
+		_cornerBadgeUserpic->cacheTTL = QImage();
+		_cornerBadgeUserpic->cacheHidden = QImage();
+	}
+}
+
 const style::DialogRow &Row::ComputeSt(
 		not_null<const Entry*> entry,
 		FilterId filterId) {

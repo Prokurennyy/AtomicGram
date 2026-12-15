@@ -3,6 +3,7 @@
 #include "extera/extera_badges.h"
 #include "extera/extera_config.h"
 #include "extera/extera_plugins.h"
+#include "extera/maw_optimization.h"
 #include "lang/lang_keys.h"
 #include "lang/lang_instance.h"
 #include "base/zlib_help.h"
@@ -10,6 +11,7 @@
 #include "settings.h"
 
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
@@ -17,10 +19,12 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
+#include <QtCore/QTimer>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
 
+#include <atomic>
 #include <mutex>
 #include <openssl/evp.h>
 #include <zlib.h>
@@ -38,6 +42,8 @@ const auto kManifestFile = u"manifest.json"_q;
 const auto kVectorsFile = u"norm_vectors_8bit.npz"_q;
 const auto kMetaFile = u"norm_metadata_8bit.json"_q;
 constexpr auto kCheckInterval = 24 * 60 * 60;
+constexpr auto kModelIdleTimeout = crl::time(60000);
+constexpr auto kModelTrimCheckInterval = crl::time(15000);
 constexpr auto kMaxVectorsBytes = 64 * 1024 * 1024;
 constexpr auto kMaxMetaBytes = 2 * 1024 * 1024;
 constexpr auto kMaxManifestBytes = 64 * 1024;
@@ -211,11 +217,6 @@ struct Model {
 	return cWorkingDir() + u"tdata/plugin_guard/"_q;
 }
 
-[[nodiscard]] QNetworkAccessManager *Network() {
-	static const auto result = new QNetworkAccessManager(qApp);
-	return result;
-}
-
 [[nodiscard]] std::mutex &ModelMutex() {
 	static auto result = std::mutex();
 	return result;
@@ -226,9 +227,22 @@ struct Model {
 	return result;
 }
 
-void InvalidateLoadedModel() {
-	std::lock_guard lock(ModelMutex());
-	LoadedSlot().reset();
+std::atomic<crl::time> LastModelUse = 0;
+
+void EnsureModelIdleTimer() {
+	static auto timer = new QTimer(QCoreApplication::instance());
+	if (timer->isActive()) {
+		return;
+	}
+	QObject::connect(timer, &QTimer::timeout, [] {
+		const auto last = LastModelUse.load();
+		if (last && crl::now() - last > kModelIdleTimeout) {
+			InvalidateLoadedModel();
+			LastModelUse = 0;
+		}
+	});
+	timer->setInterval(int(kModelTrimCheckInterval));
+	timer->start();
 }
 
 [[nodiscard]] float HalfToFloat(uint16 h) {
@@ -301,6 +315,7 @@ void InvalidateLoadedModel() {
 }
 
 std::shared_ptr<const Model> LoadModel() {
+	LastModelUse = crl::now();
 	{
 		std::lock_guard lock(ModelMutex());
 		if (LoadedSlot() && LoadedSlot()->loaded) {
@@ -667,7 +682,7 @@ void Arbitrate(
 			{ u"type"_q, u"json_object"_q },
 		} },
 	};
-	const auto reply = Network()->post(
+	const auto reply = Extera::SharedNetworkManager()->post(
 		request,
 		QJsonDocument(body).toJson(QJsonDocument::Compact));
 	QObject::connect(reply, &QNetworkReply::finished, [=]() mutable {
@@ -788,7 +803,7 @@ void EnsureModel(Fn<void()> done) {
 		request.setAttribute(
 			QNetworkRequest::RedirectPolicyAttribute,
 			QNetworkRequest::NoLessSafeRedirectPolicy);
-		return Network()->get(request);
+		return Extera::SharedNetworkManager()->get(request);
 	};
 	const auto manifestReply = get(kManifestFile, 30000);
 	QObject::connect(manifestReply, &QNetworkReply::finished, [=] {
@@ -857,6 +872,11 @@ void EnsureModel(Fn<void()> done) {
 
 } // namespace
 
+void InvalidateLoadedModel() {
+	std::lock_guard lock(ModelMutex());
+	LoadedSlot().reset();
+}
+
 int Mode() {
 	return Int(u"plugins_guard"_q);
 }
@@ -898,6 +918,7 @@ void Unblock(const QString &sha256) {
 }
 
 void Scan(const QString &path, Fn<void(Report)> done) {
+	EnsureModelIdleTimer();
 	EnsureModel([=] {
 		auto report = Report();
 		report.sha256 = FileHash(path);

@@ -133,6 +133,9 @@ class InnerWidget final : public Ui::RpWidget {
 public:
 	using ChatsFilterTagsKey = int64;
 
+	// M5: reachable from Core::MemoryTrimmer without a controller dependency.
+	static void TrimAllOffscreenCaches(bool aggressive);
+
 	struct ChildListShown {
 		PeerId peerId = 0;
 		float64 shown = 0.;
@@ -272,6 +275,11 @@ public:
 	int accessibilityChildIndexByIdentity(quintptr identity) const override;
 	void accessibilityChildSetFocus(quintptr identity) override;
 	void accessibilityChildActivate(quintptr identity) override;
+
+	// M4 (F26): entry point for a memory trimmer (Window::SessionController
+	// or MainWindow on minimize/idle). Evicts painted-row caches and decoded
+	// userpics of rows that are far outside the current viewport.
+	void trimOffscreenCaches(bool aggressive);
 
 protected:
 	void visibleTopBottomUpdated(

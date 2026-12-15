@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+#include "core/memory_trimmer.h"
 
 #include "data/data_forum_topic.h"
 #include "ui/emoji_config.h"
@@ -685,6 +686,10 @@ void Application::run() {
 	}, _lifetime);
 
 	QCoreApplication::instance()->installEventFilter(this);
+
+	// M5: one gentle trim after the first idle period, plus aggressive
+	// trims on deactivate/minimize wired below.
+	Core::ScheduleMemoryTrim(false, crl::time(120000));
 
 	appDeactivatedValue(
 	) | rpl::on_next([=](bool deactivated) {
@@ -1368,6 +1373,7 @@ void Application::checkLocalTime() {
 }
 
 void Application::handleAppActivated() {
+	Core::CancelScheduledMemoryTrim();
 	checkLocalTime();
 	if (_lastActiveWindow) {
 		_lastActiveWindow->updateIsActiveFocus();
@@ -1375,6 +1381,7 @@ void Application::handleAppActivated() {
 }
 
 void Application::handleAppDeactivated() {
+	Core::ScheduleMemoryTrim(true, crl::time(5000));
 	enumerateWindows([&](not_null<Window::Controller*> w) {
 		w->updateIsActiveBlur();
 	});

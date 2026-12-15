@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/components/top_peers.h"
 #include "data/notify/data_notify_settings.h"
 #include "data/stickers/data_stickers.h"
+#include "data/stickers/data_custom_emoji.h" // M4: trimMemoryCaches
 #include "data/data_cloud_themes.h"
 #include "data/data_compose_stash.h"
 #include "data/data_drafts.h"
@@ -92,6 +93,30 @@ namespace {
 constexpr auto kNewBlockEachMessage = 50;
 constexpr auto kSkipCloudDraftsFor = TimeId(2);
 constexpr auto kCountUnreadMessagesLimit = 10000;
+
+// M4 (F24): recently displayed histories are kept warm; older inactive ones
+// are candidates for ClearType::Unload. The displayed refcount makes this
+// safe with several chat windows open at once.
+constexpr auto kRecentHistoriesLimit = 5;
+struct HistoryTrimState {
+	std::vector<History*> recent; // least recently used first
+	base::flat_map<History*, int> displayed;
+};
+HistoryTrimState &HistoryTrim() {
+	static HistoryTrimState result;
+	return result;
+}
+void ForgetHistoryForTrim(not_null<History*> history) {
+	auto &state = HistoryTrim();
+	state.displayed.erase(history.get());
+	auto &recent = state.recent;
+	for (auto i = begin(recent); i != end(recent); ++i) {
+		if (*i == history) {
+			recent.erase(i);
+			break;
+		}
+	}
+}
 
 using UpdateFlag = Data::HistoryUpdate::Flag;
 
@@ -182,7 +207,69 @@ History::History(not_null<Data::Session*> owner, PeerId peerId)
 	updateCommunityRegistration();
 }
 
-History::~History() = default;
+History::~History() {
+	ForgetHistoryForTrim(this);
+}
+
+void MarkHistoryDisplayed(not_null<History*> history) {
+	auto &state = HistoryTrim();
+	const auto it = state.displayed.find(history.get());
+	if (it != end(state.displayed)) {
+		++it->second;
+	} else {
+		state.displayed.emplace(history.get(), 1);
+	}
+	auto &recent = state.recent;
+	for (auto i = begin(recent); i != end(recent); ++i) {
+		if (*i == history) {
+			recent.erase(i);
+			break;
+		}
+	}
+	recent.push_back(history);
+}
+
+void UnmarkHistoryDisplayed(not_null<History*> history) {
+	auto &state = HistoryTrim();
+	const auto it = state.displayed.find(history.get());
+	if (it != end(state.displayed) && --it->second <= 0) {
+		state.displayed.erase(it);
+	}
+}
+
+void TrimInactiveHistoryBlocks(bool aggressive) {
+	auto &state = HistoryTrim();
+	const auto keep = aggressive ? 1 : kRecentHistoriesLimit;
+	if (int(state.recent.size()) <= keep) {
+		return;
+	}
+	const auto till = int(state.recent.size()) - keep;
+	for (auto i = 0; i < till; ++i) {
+		const auto history = state.recent[i];
+		const auto shown = state.displayed.find(history);
+		if (shown != end(state.displayed) && shown->second > 0) {
+			continue; // displayed in some chat view: never unload under it
+		}
+		if (history->blocks.empty()) {
+			continue;
+		}
+		// clear(Unload) forgets the scroll position, so preserve around it.
+		const auto itemId = history->listScrollTopItemId;
+		const auto itemDate = history->listScrollTopItemDate;
+		const auto shift = history->listScrollTopShift;
+		const auto offset = history->scrollTopOffset;
+		history->clear(History::ClearType::Unload);
+		history->listScrollTopItemId = itemId;
+		history->listScrollTopItemDate = itemDate;
+		history->listScrollTopShift = shift;
+		history->scrollTopOffset = offset;
+	}
+}
+
+void Data::Session::trimMemoryCaches(bool aggressive) {
+	TrimInactiveHistoryBlocks(aggressive);
+	customEmojiManager().trimInstances(aggressive);
+}
 
 void History::clearLastKeyboard() {
 	if (lastKeyboardId) {

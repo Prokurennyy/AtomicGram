@@ -68,6 +68,7 @@
 #include "data/data_chat_filters.h"
 #include "data/data_folder.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <deque>
@@ -89,6 +90,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QTimer>
+#include <QtCore/QThread>
 #include <QtCore/QMutex>
 #include <QtCore/QSysInfo>
 #include <QtNetwork/QNetworkInterface>
@@ -136,6 +138,8 @@ namespace {
 
 struct State {
 	bool started = false;
+	bool deferred = false;
+	bool forceStart = false;
 	bool available = false;
 	QString error;
 	PyThreadState *mainThread = nullptr;
@@ -156,6 +160,8 @@ struct State {
 };
 
 constexpr auto kHangTimeout = crl::time(10000);
+constexpr auto kRecentMessagesLimit = 500;
+constexpr auto kUiHookAvatarCacheLimit = 256;
 constexpr auto kServiceUserId = 777000;
 QMutex SecretsMutex;
 QByteArray SecretsJson = "{}";
@@ -2462,9 +2468,35 @@ void VerifyInstalledPlugins() {
 
 void Start() {
 	auto &state = Instance();
-	if (state.started || !Extera::Bool(u"plugins_enabled"_q)) {
+	if (state.started) {
 		return;
 	}
+	const auto watchToggle = [&] {
+		if (state.deferred) {
+			return;
+		}
+		state.deferred = true;
+		Extera::Config::Instance().boolChanges(
+			u"plugins_enabled"_q
+		) | rpl::on_next([](bool enabled) {
+			if (enabled && !Started()) {
+				Instance().forceStart = true;
+				Start();
+			}
+		}, state.lifetime);
+	};
+	if (!Extera::Bool(u"plugins_enabled"_q)) {
+		watchToggle();
+		return;
+	}
+	if (!HasInstalledPluginFiles() && !state.forceStart) {
+		// Keep CPython uninitialized while there are no enabled plugins.
+		// A later install/enable (or the plugins_enabled toggle) retries.
+		watchToggle();
+		return;
+	}
+	state.deferred = false;
+	state.forceStart = false;
 	if (!Available()) {
 		state.error = tr::lng_extera_plugins_runtime_missing(tr::now);
 		return;
@@ -2598,6 +2630,19 @@ void Shutdown() {
 
 QJsonValue Call(const QString &method, const QJsonObject &args) {
 	auto &state = Instance();
+	if (!state.started) {
+		// Install/enable (and any plugin file already on disk) must bring up
+		// the deferred runtime before the request can be dispatched.
+		if (QCoreApplication::instance()
+			&& QThread::currentThread() == QCoreApplication::instance()->thread()
+			&& Extera::Bool(u"plugins_enabled"_q)
+			&& (method == u"install"_q
+				|| method == u"set_enabled"_q
+				|| HasInstalledPluginFiles())) {
+			state.forceStart = true;
+			Start();
+		}
+	}
 	if (!state.started) {
 		return QJsonValue();
 	}
@@ -2780,7 +2825,13 @@ rpl::producer<QString> settingsChanges() {
 
 void notifyListChanged() {
 	crl::on_main([] {
-		Instance().listChanges.fire({});
+		auto &state = Instance();
+		if (!state.started && Extera::Bool(u"plugins_enabled"_q)
+			&& HasInstalledPluginFiles()) {
+			state.forceStart = true;
+			Start();
+		}
+		state.listChanges.fire({});
 	});
 }
 
@@ -2988,7 +3039,7 @@ void NotifyNewMessage(not_null<HistoryItem*> item) {
 	}
 	const auto json = MessageToJson(item);
 	state.recent.push_back(json);
-	while (state.recent.size() > 500) {
+	while (state.recent.size() > kRecentMessagesLimit) {
 		state.recent.pop_front();
 	}
 	QueueEvent(QJsonObject{
@@ -3262,6 +3313,27 @@ namespace {
 	return {};
 }
 
+[[nodiscard]] int &AvatarCacheGen() {
+	static auto result = 0;
+	return result;
+}
+
+[[nodiscard]] base::flat_map<int64, QImage> &AvatarCache() {
+	static auto result = base::flat_map<int64, QImage>();
+	return result;
+}
+
+[[nodiscard]] std::deque<int64> &AvatarCacheOrder() {
+	static auto result = std::deque<int64>();
+	return result;
+}
+
+// Share one image per spec instead of one 256x256 copy per dialog.
+[[nodiscard]] base::flat_map<QString, QImage> &AvatarBySpec() {
+	static auto result = base::flat_map<QString, QImage>();
+	return result;
+}
+
 } // namespace
 
 const QImage *UiHookAvatar(PeerData *peer) {
@@ -3269,17 +3341,23 @@ const QImage *UiHookAvatar(PeerData *peer) {
 	if (!peer || !HasUiHook(u"peer_avatar"_q) || state.uiHookInFlight) {
 		return nullptr;
 	}
-	static auto cacheGen = 0;
-	static auto cache = base::flat_map<int64, QImage>();
-	// Share one image per spec instead of one 256x256 copy per dialog.
-	static auto bySpec = base::flat_map<QString, QImage>();
+	auto &cacheGen = AvatarCacheGen();
+	auto &cache = AvatarCache();
+	auto &order = AvatarCacheOrder();
+	auto &bySpec = AvatarBySpec();
 	if (cacheGen != UiHooksGeneration) {
 		cacheGen = UiHooksGeneration;
 		cache.clear();
+		order.clear();
 		bySpec.clear();
 	}
 	const auto dialogId = DialogId(peer);
 	if (const auto it = cache.find(dialogId); it != cache.end()) {
+		const auto orderIt = std::find(order.begin(), order.end(), dialogId);
+		if (orderIt != order.end()) {
+			order.erase(orderIt);
+		}
+		order.push_back(dialogId);
 		return it->second.isNull() ? nullptr : &it->second;
 	}
 	state.uiHookInFlight = true;
@@ -3301,8 +3379,39 @@ const QImage *UiHookAvatar(PeerData *peer) {
 			}
 		}
 	}
-	const auto [it, _] = cache.emplace(dialogId, std::move(image));
-	return it->second.isNull() ? nullptr : &it->second;
+	cache.emplace(dialogId, std::move(image));
+	order.push_back(dialogId);
+	while (order.size() > kUiHookAvatarCacheLimit) {
+		cache.erase(order.front());
+		order.pop_front();
+	}
+	const auto inserted = cache.find(dialogId);
+	return inserted->second.isNull() ? nullptr : &inserted->second;
+}
+
+void TrimMemory(bool aggressive) {
+	auto &state = Instance();
+	const auto recentKeep = aggressive ? 50 : kRecentMessagesLimit / 2;
+	while (state.recent.size() > size_t(recentKeep)) {
+		state.recent.pop_front();
+	}
+	auto &cache = AvatarCache();
+	auto &order = AvatarCacheOrder();
+	auto &bySpec = AvatarBySpec();
+	if (aggressive) {
+		cache.clear();
+		order.clear();
+		bySpec.clear();
+	} else {
+		const auto keep = size_t(kUiHookAvatarCacheLimit / 2);
+		while (order.size() > keep) {
+			cache.erase(order.front());
+			order.pop_front();
+		}
+		if (bySpec.size() > 32) {
+			bySpec.clear();
+		}
+	}
 }
 
 bool InterceptLocalUrl(const QString &url) {

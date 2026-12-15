@@ -372,7 +372,9 @@ private:
 	void takeHeavyData(Set &to, Set &from);
 	void takeHeavyData(Sticker &to, Sticker &from);
 	void clearHeavyIn(Set &set, bool clearSavedFrames = true);
-	void clearHeavyData();
+	// M4 (F23): pass clearSavedFrames = true on panel hide/close so decoded
+	// sticker frames don't stay allocated while the panel is not visible.
+	void clearHeavyData(bool clearSavedFrames = false);
 	void updateItems();
 	void updateSets();
 	void repaintItems(crl::time now = 0);

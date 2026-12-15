@@ -123,6 +123,8 @@ constexpr auto kPreloadIfLessThanScreens = 2;
 constexpr auto kPreloadedScreensCountFull
 	= kPreloadedScreensCount + 1 + kPreloadedScreensCount;
 constexpr auto kClearUserpicsAfter = 50;
+// M4 (F25): mirror HistoryInner and unload heavy view parts beyond +/-N pages.
+constexpr auto kUnloadHeavyPartsPages = 2;
 constexpr auto kScrollDateHideOnDayCrossingTimeout = crl::time(3000);
 constexpr auto kSendingLandingArmTimeout = crl::time(1000);
 constexpr auto kSendingLandingSettleTimeout = crl::time(600);
@@ -1805,6 +1807,16 @@ void ListWidget::visibleTopBottomUpdated(
 	if (_userpics.size() > kClearUserpicsAfter) {
 		_userpicsCache = std::move(_userpics);
 	}
+
+	// M4 (F25): threads / replies / saved sublists never unloaded heavy view
+	// parts on scroll. Mirror HistoryInner: keep +/-2 viewport pages warm and
+	// release media/players/custom-emoji caches outside that range.
+	const auto pages = kUnloadHeavyPartsPages;
+	const auto visibleHeight = visibleBottom - visibleTop;
+	const auto from = visibleTop - pages * visibleHeight;
+	const auto till = visibleBottom + pages * visibleHeight;
+	session().data().unloadHeavyViewParts(
+		not_null<ElementDelegate*>(this), from, till);
 
 	if (initializing) {
 		checkUnreadBarCreation();

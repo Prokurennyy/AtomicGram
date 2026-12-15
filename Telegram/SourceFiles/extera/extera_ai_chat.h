@@ -15,6 +15,7 @@ struct AiChatMessage {
 
 void ShowAiChat(not_null<Window::SessionController*> controller);
 [[nodiscard]] std::vector<AiChatMessage> AiChatHistory();
+void TrimAiChatMemory(bool aggressive);
 [[nodiscard]] QString AiChatPartial();
 [[nodiscard]] bool AiChatWaiting();
 [[nodiscard]] QString AiChatModel();

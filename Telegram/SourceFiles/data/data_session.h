@@ -230,6 +230,11 @@ public:
 	[[nodiscard]] CustomEmojiManager &customEmojiManager() const {
 		return *_customEmojiManager;
 	}
+
+	// M4 (F24/F22): unload inactive History::blocks outside the recent-chat
+	// LRU and evict idle custom emoji instances. Defined in history.cpp;
+	// declared here only so M5's memory trimmer has a session entry point.
+	void trimMemoryCaches(bool aggressive);
 	[[nodiscard]] Stories &stories() const {
 		return *_stories;
 	}
@@ -441,6 +446,7 @@ public:
 	[[nodiscard]] bool exteraSaveFor(not_null<HistoryItem*> item) const;
 	[[nodiscard]] const std::map<MsgId, QByteArray> &exteraDeletedFor(
 		PeerId peerId);
+	void trimExteraMemoryCaches(bool aggressive);
 	[[nodiscard]] rpl::producer<not_null<const HistoryItem*>> itemViewRefreshRequest() const;
 	void requestItemTextRefresh(not_null<HistoryItem*> item);
 	void requestUnreadReactionsAnimation(not_null<HistoryItem*> item);
@@ -1392,7 +1398,9 @@ private:
 	std::map<
 		PeerId,
 		std::map<MsgId, std::vector<std::pair<TimeId, QString>>>> _exdEdits;
+	std::vector<PeerId> _exdEditsLru;
 	std::map<PeerId, std::map<MsgId, QByteArray>> _exteraStored;
+	std::vector<PeerId> _exteraStoredLru;
 	std::optional<base::flat_map<PeerId, MsgId>> _exdGhostRead;
 
 	rpl::event_stream<> _pinnedDialogsOrderUpdated;

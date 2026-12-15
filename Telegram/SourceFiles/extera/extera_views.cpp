@@ -35,6 +35,10 @@
 #include <QParallelAnimationGroup>
 #include <QPropertyAnimation>
 
+#include <algorithm>
+#include <deque>
+#include <set>
+
 namespace Extera::Views {
 namespace {
 
@@ -80,10 +84,73 @@ std::map<int64, SheetEntry> Sheets;
 std::map<int64, QPointer<QWidget>> Widgets;
 QMutex CanvasMutex;
 std::map<int64, QImage> Canvases;
+constexpr auto kMaxCanvasBytes = 64 * 1024 * 1024;
+constexpr auto kMaxCanvasCount = 128;
+std::deque<int64> CanvasOrder;
+size_t CanvasBytes = 0;
+std::map<int64, std::set<int64>> SheetCanvases;
 QMutex MetricsMutex;
 double DpScale = 0.;
 int WidthPx = 0;
 int HeightPx = 0;
+
+void PurgeDeadWidgets() {
+	for (auto it = Widgets.begin(); it != Widgets.end();) {
+		if (it->second) {
+			++it;
+		} else {
+			it = Widgets.erase(it);
+		}
+	}
+}
+
+void CollectBitmapIds(const QJsonValue &value, std::set<int64> &result) {
+	if (value.isObject()) {
+		const auto object = value.toObject();
+		for (auto i = object.constBegin(); i != object.constEnd(); ++i) {
+			if (i.key() == u"bitmap"_q && i.value().isDouble()) {
+				result.insert(int64(i.value().toDouble()));
+			} else {
+				CollectBitmapIds(i.value(), result);
+			}
+		}
+	} else if (value.isArray()) {
+		for (const auto &entry : value.toArray()) {
+			CollectBitmapIds(entry, result);
+		}
+	}
+}
+
+void EvictCanvas(int64 id) {
+	const auto found = Canvases.find(id);
+	if (found != Canvases.end()) {
+		CanvasBytes -= size_t(found->second.sizeInBytes());
+		Canvases.erase(found);
+	}
+	CanvasOrder.erase(
+		std::remove(CanvasOrder.begin(), CanvasOrder.end(), id),
+		CanvasOrder.end());
+}
+
+void BoundCanvases() {
+	while (!CanvasOrder.empty()
+		&& (CanvasBytes > kMaxCanvasBytes
+			|| CanvasOrder.size() > kMaxCanvasCount)) {
+		EvictCanvas(CanvasOrder.front());
+	}
+}
+
+void CloseSheet(int64 id) {
+	PurgeDeadWidgets();
+	QMutexLocker lock(&CanvasMutex);
+	const auto it = SheetCanvases.find(id);
+	if (it != SheetCanvases.end()) {
+		for (const auto canvasId : it->second) {
+			EvictCanvas(canvasId);
+		}
+		SheetCanvases.erase(it);
+	}
+}
 
 [[nodiscard]] Window::SessionController *ActiveController() {
 	if (const auto window = Core::App().activePrimaryWindow()) {
@@ -794,6 +861,8 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 
 bool FillBox(not_null<Ui::GenericBox*> box, int64 id, const QJsonObject &rootJson) {
 	EnsureMetrics();
+	SheetCanvases[id].clear();
+	CollectBitmapIds(rootJson, SheetCanvases[id]);
 	auto root = BuildNode(rootJson, nullptr);
 	if (!root) {
 		return false;
@@ -813,6 +882,7 @@ bool FillBox(not_null<Ui::GenericBox*> box, int64 id, const QJsonObject &rootJso
 			{ u"id"_q, double(id) },
 		});
 		Sheets.erase(id);
+		CloseSheet(id);
 	});
 	return true;
 }
@@ -828,6 +898,8 @@ void ShowSheet(const QString &payload) {
 			return;
 		}
 		EnsureMetrics();
+		SheetCanvases[id].clear();
+		CollectBitmapIds(rootJson, SheetCanvases[id]);
 		auto root = BuildNode(rootJson, nullptr);
 		if (!root) {
 			return;
@@ -855,6 +927,7 @@ void ShowSheet(const QString &payload) {
 					{ u"id"_q, double(id) },
 				});
 				Sheets.erase(id);
+				CloseSheet(id);
 			});
 			for (const auto delay : { 100, 1000, 4000 }) {
 				QTimer::singleShot(delay, crl::guard(holderRaw, [=] {
@@ -897,6 +970,7 @@ void DismissSheet(int64 id) {
 			it->second.close();
 		}
 		Sheets.erase(id);
+		CloseSheet(id);
 	});
 }
 
@@ -912,9 +986,26 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 		PaintOps(p, QJsonDocument::fromJson(ops.toUtf8()).array());
 	}
 	QMutexLocker lock(&CanvasMutex);
+	EvictCanvas(id);
+	const auto bytes = size_t(image.sizeInBytes());
 	Canvases[id] = std::move(image);
-	if (Canvases.size() > 128) {
-		Canvases.erase(Canvases.begin());
+	CanvasBytes += bytes;
+	CanvasOrder.push_back(id);
+	BoundCanvases();
+}
+
+void TrimMemory(bool aggressive) {
+	PurgeDeadWidgets();
+	QMutexLocker lock(&CanvasMutex);
+	if (aggressive) {
+		Canvases.clear();
+		CanvasOrder.clear();
+		CanvasBytes = 0;
+	} else {
+		const auto keep = size_t(kMaxCanvasCount / 4);
+		while (CanvasOrder.size() > keep) {
+			EvictCanvas(CanvasOrder.front());
+		}
 	}
 }
 

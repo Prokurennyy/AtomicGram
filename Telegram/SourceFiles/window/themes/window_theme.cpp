@@ -41,6 +41,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/background_box.h"
 #include "core/application.h"
 #include "webview/webview_common.h"
+#include "extera/maw_glass.h"
+#include "extera/maw_video_bg.h"
 
 #include <QtCore/QBuffer>
 #include <QtCore/QJsonDocument>
@@ -1188,6 +1190,8 @@ void ChatBackground::keepApplied(const Object &object, bool write) {
 			writeNewBackgroundSettings();
 		}
 	}
+	Maw::Glass::InvalidateCache();
+	Maw::VideoBg::ClearCaches();
 	_updates.fire({ BackgroundUpdate::Type::ApplyingTheme, tile() });
 }
 
@@ -1391,6 +1395,8 @@ bool Apply(std::unique_ptr<Preview> preview) {
 		GlobalApplying.paletteForRevert = style::main_palette::save();
 	}
 	Background()->setTestingTheme(std::move(preview->instance));
+	Maw::Glass::InvalidateCache();
+	Maw::VideoBg::ClearCaches();
 	return true;
 }
 
@@ -1405,6 +1411,8 @@ void ApplyDefaultWithPath(const QString &themePath) {
 			GlobalApplying.paletteForRevert = style::main_palette::save();
 		}
 		Background()->setTestingDefaultTheme();
+		Maw::Glass::InvalidateCache();
+		Maw::VideoBg::ClearCaches();
 	}
 }
 
@@ -1415,6 +1423,8 @@ bool ApplyEditedPalette(const QByteArray &content) {
 	}
 	style::main_palette::apply(out.palette);
 	Background()->appliedEditedPalette();
+	Maw::Glass::InvalidateCache();
+	Maw::VideoBg::ClearCaches();
 	return true;
 }
 
