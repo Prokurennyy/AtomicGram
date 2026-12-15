@@ -14,6 +14,7 @@
 #include "ui/style/style_core.h"
 #include <QtGui/QConicalGradient>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QScreen>
 #include <QtWidgets/QColorDialog>
 #include "lang/lang_keys.h"
 #include "ui/boxes/single_choice_box.h"
@@ -185,6 +186,19 @@ void RegisterMd3eTarget(const QWidget *widget) {
 		}
 	}
 	targets.push_back({ QPointer<QWidget>(mut), now });
+}
+
+[[nodiscard]] int AnimationTickMs(int fps) {
+	const auto window = QApplication::activeWindow();
+	const auto screen = (window && window->screen())
+		? window->screen()
+		: QGuiApplication::primaryScreen();
+	const auto refresh = (screen && screen->refreshRate() > 1.)
+		? screen->refreshRate()
+		: 60.;
+	const auto refreshCap = std::clamp(int(std::floor(refresh)), 30, 120);
+	const auto capped = std::min(fps, refreshCap);
+	return std::max(8, int(std::ceil(1000. / capped)));
 }
 
 void SyncMd3eWallpaperTimer() {
@@ -598,7 +612,7 @@ void SyncMd3Palette() {
 	SyncMd3eWallpaperTimer();
 	if (const auto app = QCoreApplication::instance()) {
 		const auto fps = std::clamp(Extera::Int(u"maw_anim_fps"_q), 30, 240);
-		app->setProperty("maw_anim_tick_ms", std::max(4, 1000 / fps));
+		app->setProperty("maw_anim_tick_ms", AnimationTickMs(fps));
 	}
 	Maw::Motion::SyncAppProperty();
 }

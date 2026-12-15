@@ -120,6 +120,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtWidgets/QApplication>
 #include <QtCore/QMimeData>
+#include <algorithm>
+#include <cmath>
 #include <unordered_map>
 
 namespace Dialogs {
@@ -148,6 +150,39 @@ struct DialogsActiveMotion {
 		DialogsMotionMap().erase(raw);
 	});
 	return m;
+}
+
+void PaintExdRowHighlight(
+		QPainter &p,
+		const QRectF &highlight,
+		float64 opacity,
+		bool active) {
+	if (highlight.isEmpty() || opacity <= 0.) {
+		return;
+	}
+	if (Maw::Glass::Enabled() || Extera::Md3::Enabled()) {
+		const auto pillR = qreal(std::min(
+			Maw::Glass::CornerRadius(),
+			int(highlight.height() / 2)));
+		Maw::Glass::PaintGlassPill(
+			p,
+			highlight,
+			pillR,
+			Maw::Glass::AccentColor(),
+			opacity,
+			active,
+			true);
+	} else {
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(active ? st::dialogsBgActive : st::dialogsBgOver);
+		p.setOpacity(opacity);
+		p.drawRoundedRect(
+			highlight,
+			st::dialogsRowActiveRadius,
+			st::dialogsRowActiveRadius);
+		p.setOpacity(1.);
+	}
 }
 
 constexpr auto kFreezeTimeout = 2 * crl::time(1000);
@@ -1229,6 +1264,117 @@ void InnerWidget::showSavedSublists() {
 	}
 }
 
+QRectF InnerWidget::exdRowHighlightRect(
+		Row *row,
+		int fullWidth) const {
+	if (!row) {
+		return {};
+	}
+	auto top = dialogsOffset() + row->top();
+	const auto promoted = fixedOnTopCount();
+	const auto pinned = row->index() - promoted;
+	if (base::in_range(pinned, 0, int(_pinnedRows.size()))) {
+		top += int(base::SafeRound(_pinnedRows[pinned].yadd.current()));
+	}
+	top += _archiveSlide.shift();
+	const auto &margins = st::dialogsRowActiveMargins;
+	return QRectF(
+		margins.left(),
+		top + margins.top(),
+		fullWidth - margins.left() - margins.right(),
+		row->height() - margins.top() - margins.bottom());
+}
+
+QRectF InnerWidget::exdHoverCurrentRect() const {
+	if (_exdHoverAnimation.animating()
+		&& !_exdHoverStartRect.isEmpty()
+		&& !_exdHoverTargetRect.isEmpty()) {
+		const auto t = std::clamp(_exdHoverAnimation.value(1.), 0., 1.);
+		return QRectF(
+			_exdHoverStartRect.x()
+				+ (_exdHoverTargetRect.x() - _exdHoverStartRect.x()) * t,
+			_exdHoverStartRect.y()
+				+ (_exdHoverTargetRect.y() - _exdHoverStartRect.y()) * t,
+			_exdHoverStartRect.width()
+				+ (_exdHoverTargetRect.width() - _exdHoverStartRect.width()) * t,
+			_exdHoverStartRect.height()
+				+ (_exdHoverTargetRect.height() - _exdHoverStartRect.height()) * t);
+	}
+	return _exdHoverTargetRect;
+}
+
+float64 InnerWidget::exdHoverCurrentOpacity() const {
+	if (_exdHoverAnimation.animating()) {
+		const auto t = std::clamp(_exdHoverAnimation.value(1.), 0., 1.);
+		return _exdHoverStartOpacity
+			+ (_exdHoverTargetOpacity - _exdHoverStartOpacity) * t;
+	}
+	return _exdHoverTargetOpacity;
+}
+
+void InnerWidget::setExdHoverTarget(Row *row) {
+	const auto key = row ? row->key() : Key();
+	if (key == _exdHoverKey) {
+		if (row) {
+			const auto rect = exdRowHighlightRect(row, width());
+			if (rect != _exdHoverTargetRect) {
+				_exdHoverTargetRect = rect;
+				_exdHoverTargetOpacity = 1.;
+				update();
+			}
+		}
+		return;
+	}
+
+	const auto currentOpacity = exdHoverCurrentOpacity();
+	const auto currentRect = exdHoverCurrentRect();
+	const auto oldTargetRect = _exdHoverTargetRect;
+	_exdHoverAnimation.stop();
+	_exdHoverKey = key;
+	_exdHoverTargetOpacity = row ? 1. : 0.;
+	if (row) {
+		_exdHoverTargetRect = exdRowHighlightRect(row, width());
+	} else if (!oldTargetRect.isEmpty()) {
+		_exdHoverTargetRect = oldTargetRect;
+	} else {
+		_exdHoverTargetRect = QRectF();
+	}
+	const auto animate = Maw::Motion::HoverEnabled()
+		&& !_exdHoverTargetRect.isEmpty()
+		&& (currentOpacity > 0.001 || row);
+	if (!animate) {
+		_exdHoverStartRect = _exdHoverTargetRect;
+		_exdHoverStartOpacity = _exdHoverTargetOpacity;
+		update();
+		return;
+	}
+	_exdHoverStartRect = (currentOpacity > 0.001 && !currentRect.isEmpty())
+		? currentRect
+		: _exdHoverTargetRect;
+	_exdHoverStartOpacity = (currentOpacity > 0.001) ? currentOpacity : 0.;
+	_exdHoverAnimation.start(
+		[=] {
+			auto rect = _exdHoverStartRect.united(_exdHoverTargetRect);
+			if (rect.isEmpty()) {
+				rect = exdHoverCurrentRect();
+			}
+			if (!rect.isEmpty()) {
+				update(
+					0,
+					int(std::floor(rect.top())) - 2,
+					width(),
+					int(std::ceil(rect.height())) + 4);
+			}
+		},
+		0.,
+		1.,
+		Maw::Motion::Enabled()
+			? std::max(st::exdDialogsHoverDuration, 210)
+			: st::exdDialogsHoverDuration,
+		Maw::Motion::Enabled() ? Maw::Motion::EffectsIn() : anim::easeOutCubic);
+	update();
+}
+
 void InnerWidget::paintEvent(QPaintEvent *e) {
 	Painter p(this);
 
@@ -1275,10 +1421,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			p.fillRect(rect(), context.currentBg);
 		}
 	});
+	const auto useExternalHighlight = Extera::Md3::RoundedSelection()
+		&& st::dialogsRowActiveRadius > 0;
+	Row *externalActiveRow = nullptr;
+	const auto activeMotion = EnsureDialogsMotion(this);
 	const auto paintRow = [&](
 			not_null<Row*> row,
 			bool selected,
 			bool mayBeActive) {
+		context.drawHighlight = true;
 		const auto &key = row->key();
 		const auto active = mayBeActive && isRowActive(row, activeEntry);
 		const auto history = key.history();
@@ -1324,15 +1475,12 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			: _chatPreviewRow.key
 			? (row->key() == _chatPreviewRow.key)
 			: selected;
-		const auto exdHoverAnimating = _exdHoverAnimation.animating()
-			&& ((row.get() == _exdHoverFrom) || (row.get() == _exdHoverTo));
 		const auto cacheAllowed = _rowsScrollCache.scrolling()
 			&& (!Maw::Glass::UnifiedBackground() || Extera::Bool(u"maw_opt_lite_glass"_q))
 			&& (!Extera::Md3::Enabled() || Maw::Glass::Md3ExpressiveMode() || Maw::Glass::BaseMd3Mode() || Extera::Bool(u"maw_opt_lite_glass"_q))
 			&& (!videoUserpic || !context.narrow)
 			&& !active
 			&& !cacheSelected
-			&& !exdHoverAnimating
 			&& !context.quickActionContext
 			&& !context.rightButton
 			&& !expanding
@@ -1420,7 +1568,6 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		context.topicsExpanded = (expanding && !active)
 			? childListShown.shown
 			: 0.;
-		const auto activeMotion = EnsureDialogsMotion(this);
 		if (active && activeMotion->currentActive != row->key()) {
 			if (!activeMotion->initialized) {
 				activeMotion->initialized = true;
@@ -1445,15 +1592,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			? (row->key() == _chatPreviewRow.key)
 			: selected;
 		context.exdHover = -1.;
-		if (exdHoverAnimating
-			&& !_menuRow.key
-			&& !_chatPreviewRow.key) {
-			const auto progress = _exdHoverAnimation.value(1.);
-			if (row.get() == _exdHoverTo && selected) {
-				context.exdHover = progress;
-			} else if (row.get() == _exdHoverFrom && !selected) {
-				context.exdHover = 1. - progress;
-			}
+		const auto externalActive = useExternalHighlight
+			&& (row.get() == externalActiveRow);
+		const auto externalHover = useExternalHighlight
+			&& _mouseSelection
+			&& (row.get() == _selected)
+			&& !active
+			&& !externalActive;
+		if (externalActive || externalHover) {
+			context.drawHighlight = false;
 		}
 		context.topicJumpSelected = selected
 			&& _selectedTopicJump
@@ -1532,26 +1679,15 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		} else {
 			const auto animatingActive = activeMotion->anim.animating()
 				&& (row->key() == activeMotion->currentActive);
-			const auto hoverGlide = (Maw::Motion::Enabled() && !active)
-				? ((context.exdHover >= 0.)
-					? context.exdHover
-					: (selected ? 1. : 0.))
-				: 0.;
-			const auto dx = hoverGlide * style::ConvertScaleExact(3.0);
-			if (animatingActive || dx > 0.05) {
-				const auto rawT = animatingActive ? activeMotion->anim.value(1.) : 1.;
-				const auto scale = animatingActive ? (0.972 + 0.028 * rawT) : 1.;
+			if (animatingActive) {
+				const auto rawT = activeMotion->anim.value(1.);
+				const auto scale = 0.972 + 0.028 * rawT;
 				const auto cx = float64(fullWidth) * 0.5;
 				const auto cy = float64(row->height()) * 0.5;
 				p.save();
-				if (dx > 0.05) {
-					p.translate(dx, 0.);
-				}
-				if (std::abs(scale - 1.) > 0.001) {
-					p.translate(cx, cy);
-					p.scale(scale, scale);
-					p.translate(-cx, -cy);
-				}
+				p.translate(cx, cy);
+				p.scale(scale, scale);
+				p.translate(-cx, -cy);
 				Ui::RowPainter::Paint(p, row, videoUserpic, context);
 				p.restore();
 			} else {
@@ -1563,6 +1699,41 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		}
 	};
 	if (_state == WidgetState::Default) {
+		externalActiveRow = nullptr;
+		if (useExternalHighlight) {
+			if (activeEntry.key) {
+				if (const auto row = _shownList->getRow(activeEntry.key)) {
+					if (isRowActive(row, activeEntry)) {
+						externalActiveRow = row;
+					}
+				}
+			}
+			const auto target = _exdHoverKey
+				? _shownList->getRow(_exdHoverKey)
+				: nullptr;
+			if (target && _exdHoverTargetOpacity > 0.) {
+				_exdHoverTargetRect = exdRowHighlightRect(target, fullWidth);
+			}
+			const auto hoverOpacity = exdHoverCurrentOpacity();
+			if (hoverOpacity > 0.) {
+				if ((!_exdHoverKey || target)
+					&& !(target && isRowActive(target, activeEntry))
+					&& !_exdHoverTargetRect.isEmpty()) {
+					PaintExdRowHighlight(
+						p,
+						exdHoverCurrentRect(),
+						hoverOpacity,
+						false);
+				}
+			}
+			if (externalActiveRow) {
+				PaintExdRowHighlight(
+					p,
+					exdRowHighlightRect(externalActiveRow, fullWidth),
+					1.,
+					true);
+			}
+		}
 		if (communityModeShown()) {
 			p.save();
 		}
@@ -2651,29 +2822,13 @@ void InnerWidget::selectByMouse(QPoint globalPosition) {
 			|| _selectedTopicJump != selectedTopicJump
 			|| _selectedRightButton != selectedRightButton) {
 			updateSelectedRow();
-			if (_selected != selected
-				&& style::Md3Enabled()
-				&& Maw::Motion::HoverEnabled()) {
-				_exdHoverFrom = _selected;
-				_exdHoverTo = selected;
-				const auto fromKey = _selected ? _selected->key() : Key();
-				const auto toKey = selected ? selected->key() : Key();
-				_exdHoverAnimation.stop();
-				_exdHoverAnimation.start(
-					[=] {
-						if (fromKey) {
-							updateSelectedRow(fromKey);
-						}
-						if (toKey) {
-							updateSelectedRow(toKey);
-						}
-					},
-					0.,
-					1.,
-					Maw::Motion::Enabled()
-						? std::max(st::exdDialogsHoverDuration, 210)
-						: st::exdDialogsHoverDuration,
-					Maw::Motion::Enabled() ? Maw::Motion::EffectsIn() : anim::easeOutCubic);
+			if (_selected != selected) {
+				const auto activeEntry = _controller->activeChatEntryCurrent();
+				const auto hoverTarget = (selected
+					&& !isRowActive(selected, activeEntry))
+					? selected
+					: nullptr;
+				setExdHoverTarget(hoverTarget);
 			}
 			_selected = selected;
 			_communitySelected = communitySelected;
@@ -4204,7 +4359,7 @@ void InnerWidget::updateSelectedRow(Key key) {
 	}
 	if (_state == WidgetState::Default) {
 		if (key) {
-			const auto row = shownRowByKey(key);
+			const auto row = _shownList->getRow(key);
 			if (!row) {
 				return;
 			}
@@ -4270,6 +4425,12 @@ void InnerWidget::refreshShownList() {
 		_shownList = list;
 		_shownList->updateHeights(_narrowRatio);
 		_activeSubItemsRow = nullptr;
+		_exdHoverAnimation.stop();
+		_exdHoverKey = Key();
+		_exdHoverStartRect = QRectF();
+		_exdHoverTargetRect = QRectF();
+		_exdHoverStartOpacity = 0.;
+		_exdHoverTargetOpacity = 0.;
 	}
 }
 
@@ -4295,6 +4456,7 @@ void InnerWidget::clearSelection() {
 	_mouseSelection = false;
 	_lastMousePosition = std::nullopt;
 	_lastRowLocalMouseX = -1;
+	setExdHoverTarget(nullptr);
 	deselectAllRows();
 	setCommunityPressed(-1);
 }
@@ -4304,6 +4466,7 @@ bool InnerWidget::hasSelection() const {
 }
 
 void InnerWidget::deselectAllRows() {
+	setExdHoverTarget(nullptr);
 	if (!isSelected()) {
 		return;
 	}
@@ -5719,6 +5882,7 @@ void InnerWidget::clearMouseSelection(bool clearSelection) {
 	_mouseSelection = false;
 	_lastMousePosition = std::nullopt;
 	_lastRowLocalMouseX = -1;
+	setExdHoverTarget(nullptr);
 	if (clearSelection) {
 		if (_state == WidgetState::Default) {
 			_collapsedSelected = -1;
