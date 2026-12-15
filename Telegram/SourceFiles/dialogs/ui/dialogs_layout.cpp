@@ -596,7 +596,7 @@ void PaintRow(
 			: context.selected
 			? 1.
 			: 0.;
-		if (exdOpacity > 0.) {
+		if (context.drawHighlight && exdOpacity > 0.) {
 			if (Maw::Glass::Enabled() || Extera::Md3::Enabled()) {
 				const auto pillR = qreal(std::min(Maw::Glass::CornerRadius(), int(highlight.height() / 2)));
 				Maw::Glass::PaintGlassPill(p, highlight, pillR, Maw::Glass::AccentColor(), exdOpacity, context.active, true);

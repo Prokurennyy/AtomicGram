@@ -24,6 +24,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rp_widget.h"
 #include "ui/userpic_view.h"
 
+#include <QtCore/QRectF>
+
 namespace style {
 struct DialogRow;
 struct DialogRightButton;
@@ -647,6 +649,13 @@ private:
 		uint8 more,
 		bool active);
 
+	void setExdHoverTarget(Row *row);
+	[[nodiscard]] QRectF exdRowHighlightRect(
+		Row *row,
+		int fullWidth) const;
+	[[nodiscard]] QRectF exdHoverCurrentRect() const;
+	[[nodiscard]] float64 exdHoverCurrentOpacity() const;
+
 	void performDrag();
 
 	const not_null<Window::SessionController*> _controller;
@@ -687,8 +696,11 @@ private:
 	int _collapsedPressed = -1;
 	bool _skipTopDialog = false;
 	Row *_selected = nullptr;
-	Row *_exdHoverFrom = nullptr;
-	Row *_exdHoverTo = nullptr;
+	Key _exdHoverKey;
+	QRectF _exdHoverStartRect;
+	QRectF _exdHoverTargetRect;
+	float64 _exdHoverStartOpacity = 0.;
+	float64 _exdHoverTargetOpacity = 0.;
 	Ui::Animations::Simple _exdHoverAnimation;
 	Row *_pressed = nullptr;
 	MsgId _pressedTopicJumpRootId;

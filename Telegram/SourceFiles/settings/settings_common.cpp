@@ -37,6 +37,21 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Settings {
 namespace {
 
+void RefreshGroupedRows(QWidget *widget) {
+	if (widget->property("md3GroupedRow").toBool()) {
+		widget->update();
+	} else if (const auto button = dynamic_cast<Ui::SettingsButton*>(widget)) {
+		if (button->st().textBg->c.alpha() == 255) {
+			button->update();
+		}
+	}
+	for (const auto child : widget->children()) {
+		if (const auto childWidget = qobject_cast<QWidget*>(child)) {
+			RefreshGroupedRows(childWidget);
+		}
+	}
+}
+
 [[nodiscard]] HighlightArgs MaybeFillFromRipple(
 		not_null<QWidget*> target,
 		HighlightArgs args) {
@@ -353,6 +368,8 @@ void AbstractSection::build(
 		_controller,
 		showOtherMethod(),
 		_showFinished.events());
+	// Grouped rows depend on their neighbours, so repaint them after the build.
+	RefreshGroupedRows(container);
 }
 
 void AbstractSection::keyPressEvent(QKeyEvent *e) {

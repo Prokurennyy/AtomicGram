@@ -72,6 +72,7 @@ struct PaintContext {
 	bool active = false;
 	bool selected = false;
 	float64 exdHover = -1.;
+	bool drawHighlight = true;
 	bool topicJumpSelected = false;
 	bool paused = false;
 	bool search = false;
