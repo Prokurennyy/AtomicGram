@@ -36,6 +36,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStandardPaths>
 #include "base/unixtime.h"
+#include "base/timer.h"
 #include "extera/exd_ai_chat_section.h"
 #include "settings.h"
 #include <QtCore/QFile>
@@ -55,6 +56,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QDateTime>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 #include <QtNetwork/QNetworkAccessManager>
@@ -109,6 +111,7 @@ struct State {
 	QString partial;
 	bool waiting = false;
 	QString liveContext;
+	crl::time lastPartialUpdate = 0;
 };
 
 State &Chat() {
@@ -118,6 +121,10 @@ State &Chat() {
 
 
 [[nodiscard]] QString ModelName() {
+	const auto custom = String(u"ai_chat_gemini_model"_q).trimmed();
+	if (!custom.isEmpty()) {
+		return custom;
+	}
 	const auto index = std::clamp(
 		Int(u"ai_chat_model"_q),
 		0,
@@ -1151,6 +1158,10 @@ void LoadHistory() {
 } // namespace
 
 void ShowKeyBox(not_null<Window::SessionController*> controller) {
+	const auto provider = Int(u"ai_chat_llm_provider"_q);
+	const auto key = (provider == 0)
+		? u"ai_chat_key"_q
+		: u"ai_chat_llm_key"_q;
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_extera_ai_key());
 		box->addRow(object_ptr<Ui::FlatLabel>(
@@ -1161,12 +1172,11 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 			box,
 			st::defaultInputField,
 			tr::lng_extera_ai_key(),
-			String(u"ai_chat_key"_q)));
+			String(key)));
 		box->setFocusCallback([=] { field->setFocusFast(); });
 		box->addButton(tr::lng_settings_save(), [=] {
-			Config::Instance().setString(
-				u"ai_chat_key"_q,
-				field->getLastText().trimmed());
+			Config::Instance().setString(key, field->getLastText().trimmed());
+			Config::Instance().saveNow();
 			box->closeBox();
 		});
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
@@ -1269,6 +1279,7 @@ struct OpenCodeModelsCache {
 	QStringList models;
 	bool loading = false;
 	bool loadedOnce = false;
+	qint64 lastRefresh = 0;
 };
 
 OpenCodeModelsCache &OcCache() {
@@ -1332,6 +1343,20 @@ QStringList OpenCodeModels() {
 
 void RefreshOpenCodeModels(Fn<void()> done) {
 	auto &cache = OcCache();
+	if (cache.loading) {
+		if (done) {
+			done();
+		}
+		return;
+	}
+	const auto now = QDateTime::currentMSecsSinceEpoch();
+	if (cache.loadedOnce && (now - cache.lastRefresh) < 5 * 60 * 1000) {
+		if (done) {
+			done();
+		}
+		return;
+	}
+	cache.lastRefresh = now;
 	cache.loadedOnce = true;
 	cache.loading = true;
 	const auto bin = FindOpenCodeBinary();
@@ -1421,49 +1446,43 @@ void RefreshOpenCodeModels(Fn<void()> done) {
 }
 
 void ShowModelPicker(not_null<Window::SessionController*> controller) {
-	if (!IsOpenCodeProvider()) {
-		Config::Instance().setInt(u"ai_chat_llm_provider"_q, kOpenCodeProvider);
-	}
-	RefreshOpenCodeModels();
-	const auto allModels = OpenCodeModels();
-	const auto hasKey = !String(u"ai_chat_llm_key"_q).trimmed().isEmpty()
-		|| !FindOpenCodeBinary().isEmpty();
-	auto models = QStringList();
-	for (const auto &m : allModels) {
-		if (hasKey || IsFreeModelName(m)) {
-			models.push_back(m);
+	const auto provider = Int(u"ai_chat_llm_provider"_q);
+	const auto modelKey = (provider == 0)
+		? u"ai_chat_gemini_model"_q
+		: u"ai_chat_llm_model"_q;
+	auto current = String(modelKey).trimmed();
+	if (current.isEmpty()) {
+		if (provider == 0) {
+			current = ModelName();
+		} else if (provider == kOpenCodeProvider) {
+			current = u"opencode/deepseek-v4.1-flash-free"_q;
+		} else {
+			current = Exd::PluginPorter::DefaultModel(provider);
 		}
-	}
-	if (models.isEmpty()) {
-		models = allModels;
-	}
-	const auto current = String(u"ai_chat_llm_model"_q).trimmed().isEmpty()
-		? u"opencode/deepseek-v4.1-flash-free"_q
-		: String(u"ai_chat_llm_model"_q).trimmed();
-	auto labels = std::vector<QString>();
-	auto initial = 0;
-	for (auto i = 0; i < int(models.size()); ++i) {
-		const auto &m = models[i];
-		if (m == current) {
-			initial = i;
-		}
-		auto shortName = m.startsWith(u"opencode/"_q) ? m.mid(9) : m;
-		labels.push_back(IsFreeModelName(m) ? (shortName + u"  [FREE]"_q) : shortName);
 	}
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		SingleChoiceBox(box, {
-			.title = rpl::single(u"Модели OpenCode"_q),
-			.options = labels,
-			.initialSelection = initial,
-			.callback = [=](int index) {
-				if (index >= 0 && index < int(models.size())) {
-					Config::Instance().setInt(u"ai_chat_llm_provider"_q, kOpenCodeProvider);
-					Config::Instance().setString(u"ai_chat_llm_model"_q, models[index]);
-					Config::Instance().saveNow();
-					Updates().fire({});
-				}
-			},
-		});
+		box->setTitle(tr::lng_extera_ai_model());
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			rpl::single(u"Можно ввести любую модель выбранного провайдера."_q),
+			st::boxLabel));
+		const auto field = box->addRow(object_ptr<Ui::InputField>(
+			box,
+			st::defaultInputField,
+			tr::lng_exd_guard_llm_model_placeholder(),
+			current));
+		box->setFocusCallback([=] { field->setFocusFast(); });
+		const auto save = [=] {
+			Config::Instance().setString(
+				modelKey,
+				field->getLastText().trimmed());
+			Config::Instance().saveNow();
+			Updates().fire({});
+			box->closeBox();
+		};
+		field->submits() | rpl::on_next(save, field->lifetime());
+		box->addButton(tr::lng_settings_save(), save);
+		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 	}));
 }
 
@@ -1523,6 +1542,7 @@ bool AiChatSend(
 	Chat().liveContext = BuildDialogsContext(controller);
 	Chat().waiting = true;
 	Chat().partial = QString();
+	Chat().lastPartialUpdate = 0;
 	SaveHistory();
 	Updates().fire({});
 
@@ -1573,7 +1593,11 @@ bool AiChatSend(
 			Updates().fire({});
 		}, [=](QString partial) {
 			Chat().partial = partial;
-			Updates().fire({});
+			const auto now = crl::now();
+			if (now - Chat().lastPartialUpdate >= 50) {
+				Chat().lastPartialUpdate = now;
+				Updates().fire({});
+			}
 		});
 	};
 	(*runTurn)(0);

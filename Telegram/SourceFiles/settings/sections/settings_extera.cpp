@@ -4850,6 +4850,9 @@ void BuildAiChat(SectionBuilder &builder) {
 							.initialSelection = Extera::Int(u"ai_chat_llm_provider"_q),
 							.callback = [=](int index) {
 								Config().setInt(u"ai_chat_llm_provider"_q, index);
+								Config().setString(u"ai_chat_llm_model"_q, QString());
+								Config().setString(u"ai_chat_llm_endpoint"_q, QString());
+								Config().setString(u"ai_chat_llm_key"_q, QString());
 							},
 						});
 					}));
@@ -4991,29 +4994,22 @@ void BuildAiChat(SectionBuilder &builder) {
 				.id = u"extera/ai_chat_model"_q,
 				.title = tr::lng_extera_ai_model(),
 				.st = &st::settingsButtonNoIcon,
-				.label = Config().intChanges(u"ai_chat_model"_q) | rpl::map([=](int idx) {
+				.label = rpl::combine(
+					Config().intChanges(u"ai_chat_model"_q),
+					Config().stringChanges(u"ai_chat_gemini_model"_q)
+				) | rpl::map([=](int idx, const QString &custom) {
+					const auto value = custom.trimmed();
+					if (!value.isEmpty()) {
+						return value;
+					}
 					return (idx >= 0 && idx < int(geminiModels.size()))
 						? (*geminiModels[idx])(tr::now)
 						: QString();
 				}),
 				.onClick = [=] {
-					if (!controller) {
-						return;
+					if (controller) {
+						Extera::ShowModelPicker(controller);
 					}
-					auto texts = std::vector<QString>();
-					for (const auto phrase : geminiModels) {
-						texts.push_back((*phrase)(tr::now));
-					}
-					Extera::Plugins::ShowBoxInPluginsWindow(controller, Box([=](not_null<Ui::GenericBox*> box) {
-						SingleChoiceBox(box, {
-							.title = tr::lng_extera_ai_model(),
-							.options = texts,
-							.initialSelection = Extera::Int(u"ai_chat_model"_q),
-							.callback = [=](int index) {
-								Config().setInt(u"ai_chat_model"_q, index);
-							},
-						});
-					}));
 				},
 				.shown = aiGeminiBuiltin(),
 			});

@@ -1411,6 +1411,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 	const auto useExternalHighlight = Extera::Md3::RoundedSelection()
 		&& st::dialogsRowActiveRadius > 0;
 	Row *externalActiveRow = nullptr;
+	const auto activeMotion = EnsureDialogsMotion(this);
 	const auto paintRow = [&](
 			not_null<Row*> row,
 			bool selected,
@@ -1554,7 +1555,6 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		context.topicsExpanded = (expanding && !active)
 			? childListShown.shown
 			: 0.;
-		const auto activeMotion = EnsureDialogsMotion(this);
 		if (active && activeMotion->currentActive != row->key()) {
 			if (!activeMotion->initialized) {
 				activeMotion->initialized = true;

@@ -263,6 +263,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"ai_chat_llm_key"_q, QString() },
 		{ u"ai_chat_llm_model"_q, u"opencode/big-pickle"_q },
 		{ u"ai_chat_llm_endpoint"_q, QString() },
+		{ u"ai_chat_gemini_model"_q, QString() },
 		{ u"plugins_unknown_sources"_q, true },
 		{ u"plugins_safe_mode"_q, false },
 		{ u"plugins_guard_level"_q, 2 },
