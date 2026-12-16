@@ -10,4 +10,20 @@ void ScheduleMemoryTrim(bool aggressive, crl::time delayMs);
 void CancelScheduledMemoryTrim();
 void RunMemoryTrimNow(bool aggressive);
 
+// Smart Opera GX-style RAM limiter governor.
+struct RamLimiterStats {
+	bool enabled = false;
+	bool hardMode = false; // Always false here, see Own::Policy.
+	int limitMb = 512;
+	double currentMb = 0.;
+	int zone = 0; // 0 = ok / off (<80%), 1 = soft pressure (80-95%), 2 = high (>=95%)
+	int trimCount = 0;
+	double totalFreedMb = 0.;
+};
+
+void StartRamLimiter();
+void SyncRamLimiterConfig();
+void PauseRamLimiter(bool paused);
+[[nodiscard]] RamLimiterStats GetRamLimiterStats();
+
 } // namespace Core

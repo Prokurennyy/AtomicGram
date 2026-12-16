@@ -15,6 +15,8 @@ const QJsonObject &Locked() {
 		{ QStringLiteral("ghost_offline"), false },
 		// Keeping self-destructing media, same section.
 		{ QStringLiteral("exd_save_ttl"), false },
+		// Moves the pages in use to the disk for a nice number in Task Manager.
+		{ QStringLiteral("maw_ram_limiter_hard"), false },
 		// Cats and interface sounds.
 		{ QStringLiteral("cats_enabled"), false },
 		{ QStringLiteral("cat_notify"), false },
@@ -38,6 +40,7 @@ const QJsonObject &Defaults() {
 		{ QStringLiteral("maw_accent_color"), QStringLiteral("#8C8C8C") },
 		{ QStringLiteral("maw_opt_static_md3e"), true },
 		{ QStringLiteral("maw_motion_blur"), false },
+		{ QStringLiteral("maw_ram_limiter_enabled"), true },
 		{ QStringLiteral("maw_opt_lite_glass"), true },
 		{ QStringLiteral("maw_opt_video_lite"), true },
 		{ QStringLiteral("maw_anim_splash"), false },

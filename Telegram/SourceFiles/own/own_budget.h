@@ -30,6 +30,24 @@ inline constexpr auto kAutoPlay = 10 * 1024 * 1024;
 inline constexpr auto kTrimUnfocused = 60'000;
 inline constexpr auto kTrimHidden = 8'000;
 
+// Memory limit: how often to look while a window is open, and how long to
+// wait after a cleaning. If it freed almost nothing, the next one waits twice
+// as long: the memory is in use and cleaning again would only cost time.
+inline constexpr auto kLimitTick = 15'000;
+inline constexpr auto kLimitPause = 20'000;
+inline constexpr auto kLimitPauseMax = 600'000;
+
+[[nodiscard]] constexpr int NextLimitPause(
+		int pause,
+		double beforeMb,
+		double afterMb) {
+	if (afterMb <= beforeMb * 0.95) {
+		return kLimitPause;
+	}
+	const auto twice = pause * 2;
+	return (twice < kLimitPauseMax) ? twice : kLimitPauseMax;
+}
+
 // Small maps that used to grow without a limit.
 inline constexpr auto kExpandedRuns = std::size_t(512);
 inline constexpr auto kPluginIcons = std::size_t(48);

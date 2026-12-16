@@ -13,7 +13,7 @@ AtomicGram — форк [MawGram](https://github.com/mawwki/MawGram), котор
 [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) и
 [exteraGram](https://github.com/exteraSquad/exteraGram). Спасибо их авторам.
 
-Взято с коммита MawGram `bdd1094` от 16.12.2026.
+Обновлено до MawGram 0.6.9.15 (`c2af89d`) от 16.12.2026.
 
 ## Чем отличается от MawGram
 

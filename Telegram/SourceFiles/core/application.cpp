@@ -698,6 +698,7 @@ void Application::run() {
 	// M5: one gentle trim after the first idle period, plus aggressive
 	// trims on deactivate/minimize wired below.
 	Core::ScheduleMemoryTrim(false, crl::time(120000));
+	Core::StartRamLimiter();
 
 	appDeactivatedValue(
 	) | rpl::on_next([=](bool deactivated) {

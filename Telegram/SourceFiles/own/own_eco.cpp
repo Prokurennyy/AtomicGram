@@ -66,6 +66,8 @@ void Apply() {
 	if (state.quiet != quiet) {
 		state.quiet = quiet;
 		Platform::SetQuiet(quiet);
+		// A hidden client is already cleaned, there is nothing to watch.
+		Core::PauseRamLimiter(quiet);
 	}
 	if (busy) {
 		// The only case when we look again by timer.

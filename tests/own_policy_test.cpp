@@ -51,6 +51,12 @@ int main() {
 		&& Budget::FileThreads(4) == 4
 		&& Budget::FileThreads(16) == Budget::kFileThreads,
 		"file threads do not grow with the processor");
+	Check(Budget::NextLimitPause(20'000, 500., 400.) == Budget::kLimitPause
+		&& Budget::NextLimitPause(20'000, 500., 495.) == 40'000
+		&& Budget::NextLimitPause(400'000, 500., 500.) == Budget::kLimitPauseMax,
+		"useless memory cleanings become rare");
+	Check(Policy::IsLocked(QStringLiteral("maw_ram_limiter_hard")),
+		"pages in use are never thrown out to the disk");
 	const auto defaults = Policy::Defaults();
 	Check(!defaults.value(QStringLiteral("maw_typing_smooth_caret")).toBool(true)
 		&& defaults.value(QStringLiteral("maw_opt_static_md3e")).toBool(),

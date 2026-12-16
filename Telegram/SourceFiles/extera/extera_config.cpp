@@ -356,6 +356,9 @@ constexpr auto kResolvedCacheLimit = 512;
 		{ u"maw_opt_video_lite"_q, false },
 		{ u"maw_opt_pause_bg"_q, true },
 		{ u"maw_opt_aggressive_gc"_q, false },
+		{ u"maw_ram_limiter_enabled"_q, false },
+		{ u"maw_ram_limit_mb"_q, 512 },
+		{ u"maw_ram_limiter_hard"_q, false },
 	});
 	return result;
 }

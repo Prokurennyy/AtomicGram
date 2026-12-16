@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/memory_trimmer.h"
 
 #include "core/application.h"
+#include "own/own_budget.h"
 #include "main/main_domain.h"
 #include "main/main_account.h"
 #include "main/main_session.h"
@@ -28,8 +29,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
 #include <QtGlobal>
+
+#include <algorithm>
 
 #ifdef Q_OS_WIN
 #include "platform/win/memory_trim_win.h"
@@ -51,6 +55,88 @@ bool &TimerConnected() {
 bool &PendingAggressive() {
 	static bool aggressive = false;
 	return aggressive;
+}
+
+struct LimiterRuntime {
+	QTimer timer;
+	QElapsedTimer cooldown;
+	rpl::lifetime lifetime;
+	bool initialized = false;
+	bool inGovernorTick = false;
+	bool paused = false;
+	int pause = Own::Budget::kLimitPause;
+	int trimCount = 0;
+	double totalFreedMb = 0.;
+	int lastZone = 0;
+	double lastSampleMb = 0.;
+};
+
+LimiterRuntime &Limiter() {
+	static LimiterRuntime rt;
+	return rt;
+}
+
+[[nodiscard]] double SampleProcessRamMb() {
+#ifdef Q_OS_WIN
+	return Platform::CurrentWorkingSetMb();
+#else
+	return 0.0;
+#endif
+}
+
+[[nodiscard]] int ClampedLimitMb() {
+	const auto raw = Extera::Int(u"maw_ram_limit_mb"_q);
+	return std::clamp(raw > 0 ? raw : 512, 200, 2048);
+}
+
+void EvaluateRamLimiter(bool ignoreCooldown) {
+	if (!QCoreApplication::instance()) {
+		return;
+	}
+	auto &rt = Limiter();
+	if (rt.inGovernorTick) {
+		return;
+	}
+	const auto enabled = Extera::Bool(u"maw_ram_limiter_enabled"_q);
+	const auto limitMb = ClampedLimitMb();
+	const auto currentMb = SampleProcessRamMb();
+	rt.lastSampleMb = currentMb;
+
+	if (!enabled || limitMb <= 0 || currentMb <= 0.0) {
+		rt.lastZone = 0;
+		return;
+	}
+
+	const auto ratio = currentMb / double(limitMb);
+	const auto zone = (ratio >= 0.95)
+		? 2
+		: (ratio >= 0.80)
+		? 1
+		: 0;
+	rt.lastZone = zone;
+
+	if (zone == 0) {
+		return;
+	}
+
+	if (!ignoreCooldown
+		&& rt.cooldown.isValid()
+		&& rt.cooldown.elapsed() < rt.pause) {
+		return;
+	}
+
+	rt.inGovernorTick = true;
+	const auto aggressive = (zone >= 2);
+	RunMemoryTrimNow(aggressive);
+	const auto afterMb = SampleProcessRamMb();
+	rt.lastSampleMb = afterMb;
+	if (afterMb < currentMb) {
+		rt.totalFreedMb += (currentMb - afterMb);
+	}
+	rt.pause = Own::Budget::NextLimitPause(rt.pause, currentMb, afterMb);
+	++rt.trimCount;
+	rt.cooldown.restart();
+	rt.inGovernorTick = false;
 }
 
 } // namespace
@@ -114,6 +200,98 @@ void RunMemoryTrimNow(bool aggressive) {
 	// Return freed heap pages to Windows after all caches are released.
 	Platform::TrimProcessMemory(aggressive);
 #endif
+}
+
+namespace {
+
+void SyncRamLimiter(bool resumed) {
+	if (!QCoreApplication::instance()) {
+		return;
+	}
+	auto &rt = Limiter();
+	const auto enabled = Extera::Bool(u"maw_ram_limiter_enabled"_q);
+
+	if (enabled && !rt.paused) {
+		const auto justEnabled = !rt.timer.isActive();
+		if (justEnabled) {
+			rt.timer.setTimerType(Qt::VeryCoarseTimer);
+			rt.timer.start(Own::Budget::kLimitTick);
+		}
+		// No cleaning while the window is being restored: it must open fast.
+		if (!resumed) {
+			rt.pause = Own::Budget::kLimitPause;
+			EvaluateRamLimiter(justEnabled);
+		}
+	} else {
+		rt.timer.stop();
+		rt.lastZone = 0;
+	}
+}
+
+} // namespace
+
+void SyncRamLimiterConfig() {
+	SyncRamLimiter(false);
+}
+
+void PauseRamLimiter(bool paused) {
+	auto &rt = Limiter();
+	if (rt.paused != paused) {
+		rt.paused = paused;
+		if (rt.initialized) {
+			SyncRamLimiter(!paused);
+		}
+	}
+}
+
+void StartRamLimiter() {
+	const auto app = QCoreApplication::instance();
+	if (!app) {
+		return;
+	}
+	auto &rt = Limiter();
+	if (rt.initialized) {
+		SyncRamLimiterConfig();
+		return;
+	}
+	rt.initialized = true;
+	rt.timer.setSingleShot(false);
+	QObject::connect(&rt.timer, &QTimer::timeout, [] {
+		EvaluateRamLimiter(false);
+	});
+	QObject::connect(app, &QCoreApplication::aboutToQuit, [] {
+		auto &state = Limiter();
+		state.timer.stop();
+		state.lifetime.destroy();
+	});
+	Extera::Config::Instance().changes(
+	) | rpl::on_next([](const QString &key) {
+		if (key == u"maw_ram_limiter_enabled"_q
+			|| key == u"maw_ram_limit_mb"_q
+			|| key == u"maw_ram_limiter_hard"_q) {
+			SyncRamLimiterConfig();
+		}
+	}, rt.lifetime);
+
+	SyncRamLimiterConfig();
+}
+
+RamLimiterStats GetRamLimiterStats() {
+	auto &rt = Limiter();
+	RamLimiterStats out;
+	out.enabled = Extera::Bool(u"maw_ram_limiter_enabled"_q);
+	out.hardMode = Extera::Bool(u"maw_ram_limiter_hard"_q);
+	out.limitMb = ClampedLimitMb();
+	out.currentMb = SampleProcessRamMb();
+	out.trimCount = rt.trimCount;
+	out.totalFreedMb = rt.totalFreedMb;
+	if (!out.enabled || out.limitMb <= 0) {
+		out.zone = 0;
+	} else {
+		const auto ratio = out.currentMb / double(out.limitMb);
+		out.zone = (ratio >= 0.95) ? 2 : (ratio >= 0.80) ? 1 : 0;
+	}
+	return out;
 }
 
 } // namespace Core

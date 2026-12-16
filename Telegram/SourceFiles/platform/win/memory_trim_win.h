@@ -2,8 +2,10 @@
 
 namespace Platform {
 
-// M5 (F28): compact the process heap and, when aggressive, ask Windows
-// to trim the working set. Safe to call repeatedly from the GUI thread.
+// Returns freed heap pages to Windows. Cheap, does not touch the pages in use.
 void TrimProcessMemory(bool aggressive);
+
+// Private working set, the number from Task Manager.
+[[nodiscard]] double CurrentWorkingSetMb();
 
 } // namespace Platform
