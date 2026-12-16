@@ -1744,8 +1744,13 @@ void PeerListContent::paintEvent(QPaintEvent *e) {
 				}
 			}
 		}
+		const auto fillBg = (style::Md3ExpressiveSurface()
+			&& _st.item.button.textBg->c == st::windowBg->c)
+			? QBrush(style::CurrentMd3Palette(
+				Window::Theme::IsNightMode()).surfaceContainerLow)
+			: QBrush(_st.item.button.textBg);
 		for (const auto &rect : fill) {
-			p.fillRect(rect, _st.item.button.textBg);
+			p.fillRect(rect, fillBg);
 		}
 	}
 	p.translate(0, rowsTopCached);

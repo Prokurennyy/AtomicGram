@@ -11,6 +11,7 @@
 #include "settings/settings_common.h"
 #include "ui/layers/generic_box.h"
 #include "ui/painter.h"
+#include "ui/text/text_utilities.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -39,6 +40,8 @@ struct BoxState {
 	bool syncing = false;
 	bool updated = false;
 	float64 progress = -1.;
+	QPointer<Ui::RpWidget> progressBar;
+	rpl::variable<QString> installBtnText;
 	Fn<void()> render;
 };
 
@@ -46,13 +49,15 @@ struct BoxState {
 	auto lines = QStringList();
 	for (auto line : markdown.split('\n')) {
 		line = line.trimmed();
-		line.replace(u"**"_q, QString());
-		line.replace(u"__"_q, QString());
-		while (line.startsWith('#')) {
-			line = line.mid(1);
-		}
-		line = line.trimmed();
-		if (line.startsWith(u"- "_q) || line.startsWith(u"* "_q)) {
+		if (line.startsWith('#')) {
+			while (line.startsWith('#')) {
+				line = line.mid(1);
+			}
+			line = line.trimmed();
+			if (!line.isEmpty()) {
+				line = u"**"_q + line + u"**"_q;
+			}
+		} else if (line.startsWith(u"- "_q) || line.startsWith(u"* "_q)) {
 			line = QString::fromUtf8("\xE2\x80\xA2 ") + line.mid(2).trimmed();
 		}
 		lines.push_back(line);
@@ -301,6 +306,7 @@ void ShowUpdateBox(
 					p.drawRoundedRect(filled, radius, radius);
 				}
 			}, progress->lifetime());
+			state->progressBar = progress;
 			progress->setVisible(state->progress >= 0. && state->progress < 1.);
 
 			const auto notes = FormatNotes(release.notes);
@@ -323,12 +329,15 @@ void ShowUpdateBox(
 				const auto shown = (translated && !state->showOriginal)
 					? state->translated
 					: notes;
-				card->add(
+				const auto notesLabel = card->add(
 					object_ptr<Ui::FlatLabel>(
 						card,
-						rpl::single(shown),
+						QString(),
 						st::exdUpdateNotes),
 					st::exdUpdateCardTextPadding);
+				notesLabel->setMarkedText(TextUtilities::ParseEntities(
+					shown,
+					TextParseLinks | TextParseMarkdown));
 				if (translated) {
 					const auto toggle = card->add(
 						object_ptr<Ui::LinkButton>(
@@ -446,16 +455,16 @@ void ShowUpdateBox(
 			if (state->status == Status::Available && release.installable) {
 				const auto downloading = (state->progress >= 0.)
 					&& (state->progress < 1.);
+				state->installBtnText = downloading
+					? tr::lng_exd_update_downloading(
+						tr::now,
+						lt_percent,
+						QString::number(int(state->progress * 100)))
+					: busy
+					? Extera::Update::StageText(stage)
+					: tr::lng_exd_update_install(tr::now);
 				add(
-					downloading
-						? tr::lng_exd_update_downloading(
-							lt_percent,
-							rpl::single(QString::number(
-								int(state->progress * 100))))
-						: busy
-							? rpl::producer<QString>(rpl::single(
-								Extera::Update::StageText(stage)))
-							: tr::lng_exd_update_install(),
+					state->installBtnText.value(),
 					st::exteraInstallButton,
 					[=] {
 						if (!downloading && !busy) {
@@ -518,9 +527,22 @@ void ShowUpdateBox(
 		) | rpl::on_next([=](float64 value) {
 			const auto was = state->progress;
 			state->progress = value;
-			const auto changedPercent = (int(was * 100) != int(value * 100));
-			if (changedPercent || (was < 0.) != (value < 0.)) {
+			const auto wasVis = (was >= 0. && was < 1.);
+			const auto nowVis = (value >= 0. && value < 1.);
+			if (wasVis != nowVis) {
 				crl::on_main(box, [=] { state->render(); });
+			} else if (int(was * 100) != int(value * 100)) {
+				crl::on_main(box, [=] {
+					if (state->progressBar) {
+						state->progressBar->update();
+					}
+					if (state->progress >= 0. && state->progress < 1.) {
+						state->installBtnText = tr::lng_exd_update_downloading(
+							tr::now,
+							lt_percent,
+							QString::number(int(state->progress * 100)));
+					}
+				});
 			}
 		}, box->lifetime());
 

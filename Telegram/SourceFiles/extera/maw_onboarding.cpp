@@ -304,12 +304,17 @@ private:
 
 		// Pure affine rendering (no projective quadToQuad software rasterizer bottleneck!)
 		p.save();
-		p.setOpacity(alpha * _opacity);
+		p.setOpacity(_opacity);
 		p.translate(cardR.topLeft());
 
 		const auto local = QRectF(0, 0, w, h);
-		p.setPen(QPen(QColor(255, 255, 255, 28), 1.0));
-		p.setBrush(QColor(28, 26, 35, 238));
+		const auto bgCol = QColor(
+			int(14 + (28 - 14) * alpha),
+			int(13 + (26 - 13) * alpha),
+			int(19 + (35 - 19) * alpha),
+			255);
+		p.setPen(QPen(QColor(255, 255, 255, int(28 * alpha)), 1.0));
+		p.setBrush(bgCol);
 		p.drawRoundedRect(local, 22., 22.);
 
 		const auto &info = kSteps[stepIdx];
@@ -318,19 +323,19 @@ private:
 		bf.setBold(true);
 		p.setFont(bf);
 		auto badgeC = accent;
-		badgeC.setAlpha(68);
+		badgeC.setAlpha(int(68 * alpha));
 		const auto badgeR = QRectF(22., 22., 76., 22.);
 		p.setPen(Qt::NoPen);
 		p.setBrush(badgeC);
 		p.drawRoundedRect(badgeR, 11., 11.);
-		p.setPen(QColor(255, 255, 255, 220));
+		p.setPen(QColor(255, 255, 255, int(220 * alpha)));
 		p.drawText(badgeR, Qt::AlignCenter, QString::fromUtf8(info.badge));
 
 		QFont tf = p.font();
 		tf.setPixelSize(18);
 		tf.setBold(true);
 		p.setFont(tf);
-		p.setPen(QColor(255, 255, 255, 210));
+		p.setPen(QColor(255, 255, 255, int(210 * alpha)));
 		p.drawText(
 			QRectF(22., 58., w - 44., 54.),
 			Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
@@ -340,7 +345,7 @@ private:
 		sf.setPixelSize(12);
 		sf.setBold(false);
 		p.setFont(sf);
-		p.setPen(QColor(210, 210, 220, 150));
+		p.setPen(QColor(210, 210, 220, int(150 * alpha)));
 		p.drawText(
 			QRectF(22., 116., w - 44., 60.),
 			Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
@@ -372,8 +377,8 @@ private:
 				? QColor(200, 200, 210, 140)
 				: (luma > 155. ? QColor(20, 18, 24) : QColor(255, 255, 255)));
 		} else {
-			p.setPen(QPen(QColor(255, 255, 255, hovered ? 90 : 42), 1.1));
-			p.setBrush(QColor(255, 255, 255, hovered ? 34 : 16));
+			p.setPen(QPen(QColor(255, 255, 255, hovered ? 95 : 48), 1.1));
+			p.setBrush(hovered ? QColor(52, 50, 64, 248) : QColor(38, 36, 48, 242));
 			p.drawRoundedRect(r, r.height() / 2., r.height() / 2.);
 			p.setPen(disabled ? QColor(180, 180, 190, 110) : QColor(242, 242, 250));
 		}
@@ -1749,8 +1754,8 @@ private:
 			p.setOpacity(_opacity);
 
 			p.setPen(Qt::NoPen);
-			p.setBrush(QColor(0, 0, 0, 120));
-			p.drawRoundedRect(card.translated(0, 10.).adjusted(-4, -2, 4, 6), 28., 28.);
+			p.setBrush(QColor(0, 0, 0, 55));
+			p.drawRoundedRect(card.translated(0, 4.).adjusted(-2, 0, 2, 4), 27., 27.);
 
 			QLinearGradient cardBg(card.topLeft(), card.bottomRight());
 			cardBg.setColorAt(0., QColor(34, 32, 42, 248));

@@ -537,8 +537,8 @@ void TopBar::paintEvent(QPaintEvent *e) {
 			p.setRenderHint(QPainter::Antialiasing);
 			p.setPen(Qt::NoPen);
 			p.setBrush(pal.surface);
-			const auto r = style::ConvertScale(20);
-			p.drawRoundedRect(rect(), r, r);
+			const auto r = st::boxRadius;
+			p.drawRoundedRect(rect() + QMargins{ 0, 0, 0, r + 1 }, r, r);
 		}
 		return;
 	}

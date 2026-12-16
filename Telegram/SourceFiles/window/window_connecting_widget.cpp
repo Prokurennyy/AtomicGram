@@ -273,7 +273,7 @@ void ConnectionState::createWidget() {
 	) | rpl::on_next([=](float64 visible, int height, int skip) {
 		_widget->moveToLeft(0, anim::interpolate(
 			height - st::connectingMargin.top(),
-			height - _widget->height() - skip,
+			height - _widget->height() - skip - st::connectingMargin.top(),
 			visible));
 	}, _widget->lifetime());
 

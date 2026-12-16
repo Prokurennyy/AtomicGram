@@ -320,9 +320,9 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			const auto cur = NavPosition();
 			const auto accent = Maw::Glass::AccentColor();
 			const auto gap = 6.;
-			const auto cellW = (posStrip->width() - gap * 2.) / 3.;
+			const auto cellW = (posStrip->width() - 2. - gap * 2.) / 3.;
 			for (auto i = 0; i < 3; ++i) {
-				const auto r = QRectF(i * (cellW + gap), 2., cellW, posStrip->height() - 4.);
+				const auto r = QRectF(1. + i * (cellW + gap), 2., cellW, posStrip->height() - 4.);
 				const auto active = (i == cur);
 				auto bg = active ? accent : st::windowBgOver->c;
 				if (active) {
@@ -434,7 +434,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 				}
 
 				row->sizeValue() | rpl::on_next([=](QSize s) {
-					const auto rightPad = isOn ? 64 : 0;
+					const auto rightPad = 64;
 					btn->setGeometry(0, 0, std::max(0, s.width() - rightPad), s.height());
 					if (upBtn) {
 						upBtn->setGeometry(s.width() - 62, (s.height() - 30) / 2, 28, 30);

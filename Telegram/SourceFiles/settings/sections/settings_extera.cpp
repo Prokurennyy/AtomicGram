@@ -52,6 +52,7 @@
 #include "extera/extera_plugins.h"
 #include "extera/extera_update.h"
 #include "lang/lang_keys.h"
+#include "lang/lang_instance.h"
 #include "extera/exd_settings_sync.h"
 #include "extera/exd_update_box.h"
 #include "base/unixtime.h"
@@ -1917,8 +1918,9 @@ void PartAppearance0(SectionBuilder &builder) {
 			};
 		});
 	});
+	const auto isRu = Lang::LanguageIdOrDefault(Lang::Id()).startsWith(u"ru"_q, Qt::CaseInsensitive);
 	builder.addSkip();
-	builder.addSubsectionTitle(rpl::single(u"Модули оформления"_q));
+	builder.addSubsectionTitle(rpl::single(isRu ? u"Модули оформления"_q : u"Appearance modules"_q));
 	builder.card([&] {
 		struct FeatureCard {
 			QString title;
@@ -1930,16 +1932,18 @@ void PartAppearance0(SectionBuilder &builder) {
 		const auto cards = std::make_shared<std::vector<FeatureCard>>(
 			std::vector<FeatureCard>{
 				{
-					u"Боковая панель"_q,
-					u"Иконки и расположение"_q,
-					[] {
+					isRu ? u"Боковая панель"_q : u"Side rail"_q,
+					isRu ? u"Иконки и расположение"_q : u"Icons and position"_q,
+					[isRu] {
 						const auto pos = Maw::SideRail::NavPosition();
 						const auto n = int(Maw::SideRail::ActiveIds().size());
 						if (pos == 2 || n == 0) {
-							return u"Скрыто"_q;
+							return isRu ? u"Скрыто"_q : u"Hidden"_q;
 						}
-						return (pos == 1 ? u"Снизу · "_q : u"Сверху · "_q)
-							+ QString::number(n);
+						const auto posLabel = isRu
+							? (pos == 1 ? u"Снизу · "_q : u"Сверху · "_q)
+							: (pos == 1 ? u"Bottom · "_q : u"Top · "_q);
+						return posLabel + QString::number(n);
 					},
 					[] {
 						return Maw::SideRail::NavPosition() != 2
@@ -1952,16 +1956,17 @@ void PartAppearance0(SectionBuilder &builder) {
 					},
 				},
 				{
-					u"Быстрые чаты"_q,
-					u"Нижняя панель чатов"_q,
-					[] {
+					isRu ? u"Быстрые чаты"_q : u"Quick chats"_q,
+					isRu ? u"Нижняя панель чатов"_q : u"Bottom chat dock"_q,
+					[isRu] {
 						if (!Maw::QuickChatsBar::Enabled()) {
-							return u"Выкл"_q;
+							return isRu ? u"Выкл"_q : u"Off"_q;
 						}
 						const auto n = int(Maw::QuickChatsBar::PeerIds().size());
+						const auto onLabel = isRu ? u"Вкл"_q : u"On"_q;
 						return n > 0
-							? u"Вкл · "_q + QString::number(n)
-							: u"Вкл"_q;
+							? onLabel + u" · "_q + QString::number(n)
+							: onLabel;
 					},
 					[] { return Maw::QuickChatsBar::Enabled(); },
 					[=] {
@@ -1971,8 +1976,8 @@ void PartAppearance0(SectionBuilder &builder) {
 					},
 				},
 				{
-					u"Обои и YouTube"_q,
-					u"Фото, видео, YouTube, чаты"_q,
+					isRu ? u"Обои и YouTube"_q : u"Wallpapers & YouTube"_q,
+					isRu ? u"Фото, видео, YouTube, чаты"_q : u"Photo, video, YouTube, chats"_q,
 					[] {
 						return Maw::VideoBg::ActiveSummary();
 					},
@@ -1987,10 +1992,12 @@ void PartAppearance0(SectionBuilder &builder) {
 					},
 				},
 				{
-					u"Анимация ввода"_q,
-					u"Эффекты печати и курсора"_q,
-					[] {
-						return Maw::TypingAnim::Enabled() ? u"Вкл"_q : u"Выкл"_q;
+					isRu ? u"Анимация ввода"_q : u"Typing animation"_q,
+					isRu ? u"Эффекты печати и курсора"_q : u"Typing & cursor effects"_q,
+					[isRu] {
+						return Maw::TypingAnim::Enabled()
+							? (isRu ? u"Вкл"_q : u"On"_q)
+							: (isRu ? u"Выкл"_q : u"Off"_q);
 					},
 					[] { return Maw::TypingAnim::Enabled(); },
 					[=] {
@@ -2001,8 +2008,8 @@ void PartAppearance0(SectionBuilder &builder) {
 				},
 				{
 					u"LiteGram"_q,
-					u"Убрать лишние кнопки"_q,
-					[] {
+					isRu ? u"Убрать лишние кнопки"_q : u"Hide extra buttons"_q,
+					[isRu] {
 						const auto count = int(Maw::LiteGram::HideWallet())
 							+ int(Maw::LiteGram::HideStars())
 							+ int(Maw::LiteGram::HideGifts())
@@ -2014,8 +2021,8 @@ void PartAppearance0(SectionBuilder &builder) {
 							+ int(Maw::LiteGram::HideEmojiBtn())
 							+ int(Maw::LiteGram::HideAttachBtn());
 						return count > 0
-							? u"Скрыто: "_q + QString::number(count)
-							: u"Выкл"_q;
+							? (isRu ? u"Скрыто: "_q : u"Hidden: "_q) + QString::number(count)
+							: (isRu ? u"Выкл"_q : u"Off"_q);
 					},
 					[] {
 						return Maw::LiteGram::HideWallet()
@@ -2037,9 +2044,11 @@ void PartAppearance0(SectionBuilder &builder) {
 				},
 				{
 					u"Material Design 3"_q,
-					u"Иконки, шрифт и стиль"_q,
-					[] {
-						return Extera::Md3::Enabled() ? u"Вкл"_q : u"Выкл"_q;
+					isRu ? u"Иконки, шрифт и стиль"_q : u"Icons, font & style"_q,
+					[isRu] {
+						return Extera::Md3::Enabled()
+							? (isRu ? u"Вкл"_q : u"On"_q)
+							: (isRu ? u"Выкл"_q : u"Off"_q);
 					},
 					[] { return Extera::Md3::Enabled(); },
 					[=] {
@@ -2394,7 +2403,7 @@ void PartAppearance0(SectionBuilder &builder) {
 	}
 
 	builder.addSkip();
-	builder.addSubsectionTitle(rpl::single(u"Прокрутка"_q));
+	builder.addSubsectionTitle(rpl::single(isRu ? u"Прокрутка"_q : u"Scrolling"_q));
 	builder.card([&] {
 		AddToggle(
 			builder,
@@ -2415,7 +2424,6 @@ void PartAppearance0(SectionBuilder &builder) {
 	});
 
 	builder.addSkip();
-	builder.addSubsectionTitle(rpl::single(u"Скругление аватаров"_q));
 	builder.card([&] {
 		auto corners = std::vector<int>();
 		for (auto i = 0; i <= 28; ++i) {

@@ -955,7 +955,7 @@ void TopBar::finalizeActions(
 	const auto extend = Ui::BoxShadow::ExtendFor(
 		st::infoProfileTopBarActionButtonShadow);
 	shadowRaw->paintRequest() | rpl::on_next([=] {
-		if (!*shadowShown) {
+		if (!*shadowShown || Maw::Glass::Md3ExpressiveMode()) {
 			return;
 		}
 		const auto full = st::infoProfileTopBarActionButtonSize;
@@ -972,7 +972,7 @@ void TopBar::finalizeActions(
 			const auto buttonRect = button->geometry().translated(
 				extend.left(),
 				extend.top());
-			shadow->paint(p, buttonRect, st::boxRadius, opacity);
+			shadow->paint(p, buttonRect, st::infoProfileTopBarActionButtonRadius, opacity);
 		}
 	}, shadowRaw->lifetime());
 
@@ -4108,6 +4108,14 @@ TopBarActionButtonStyle TopBar::mapActionStyle(
 				Qt::black,
 				st::infoProfileTopBarActionButtonBgOpacity),
 			.fgColor = ContentColorOverBackground(*c),
+			.shadowColor = std::nullopt,
+		};
+	} else if (Maw::Glass::Md3ExpressiveMode()) {
+		const auto pal = style::CurrentMd3Palette(
+			Window::Theme::IsNightMode());
+		return TopBarActionButtonStyle{
+			.bgColor = pal.surfaceContainerHigh,
+			.fgColor = std::nullopt,
 			.shadowColor = std::nullopt,
 		};
 	} else {

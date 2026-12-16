@@ -769,14 +769,14 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			const auto accent = Maw::Glass::AccentColor();
 			const auto gap = 6.;
 			const auto cols = 3;
-			const auto cellW = (styleStrip->width() - gap * (cols - 1)) / cols;
-			const auto cellH = (styleStrip->height() - gap) / 2.;
+			const auto cellW = (styleStrip->width() - 2. - gap * (cols - 1)) / cols;
+			const auto cellH = (styleStrip->height() - 2. - gap) / 2.;
 			for (auto i = 0; i < kStyleCount; ++i) {
 				const auto col = i % cols;
 				const auto row = i / cols;
 				const auto r = QRectF(
-					col * (cellW + gap),
-					row * (cellH + gap),
+					1. + col * (cellW + gap),
+					1. + row * (cellH + gap),
 					cellW,
 					cellH);
 				const auto active = (i == cur);
@@ -814,7 +814,7 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		const auto colorStrip = content->add(
 			object_ptr<Ui::RpWidget>(content),
 			st::boxRowPadding);
-		colorStrip->resize(colorStrip->width(), 42);
+		colorStrip->resize(colorStrip->width(), 84);
 		colorStrip->setCursor(style::cur_pointer);
 
 		const auto colorLabels = std::array<QString, kColorCount>{
@@ -830,10 +830,19 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 			auto hq = PainterHighQualityEnabler(p);
 			const auto cur = ColorMode();
 			const auto accent = Maw::Glass::AccentColor();
-			const auto gap = 5.;
-			const auto cellW = (colorStrip->width() - gap * (kColorCount - 1)) / kColorCount;
+			const auto gap = 6.;
+			const auto cols = 3;
+			const auto cellH = (colorStrip->height() - 2. - gap) / 2.;
 			for (auto i = 0; i < kColorCount; ++i) {
-				const auto r = QRectF(i * (cellW + gap), 2., cellW, colorStrip->height() - 4.);
+				const auto row = i / cols;
+				const auto rowCols = (row == 0) ? 3 : 2;
+				const auto col = i % cols;
+				const auto cellW = (colorStrip->width() - 2. - gap * (rowCols - 1)) / rowCols;
+				const auto r = QRectF(
+					1. + col * (cellW + gap),
+					1. + row * (cellH + gap),
+					cellW,
+					cellH);
 				const auto active = (i == cur);
 				auto bg = active ? accent : st::windowBgOver->c;
 				if (active) {
@@ -852,9 +861,13 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		colorStrip->events() | rpl::on_next([=](not_null<QEvent*> e) {
 			if (e->type() == QEvent::MouseButtonPress) {
 				const auto me = static_cast<QMouseEvent*>(e.get());
-				const auto gap = 5.;
-				const auto cellW = (colorStrip->width() - gap * (kColorCount - 1)) / kColorCount;
-				const auto idx = std::clamp(int(me->position().x() / (cellW + gap)), 0, kColorCount - 1);
+				const auto gap = 6.;
+				const auto cellH = (colorStrip->height() - 2. - gap) / 2.;
+				const auto row = (me->position().y() >= 1. + cellH + gap * 0.5) ? 1 : 0;
+				const auto rowCols = (row == 0) ? 3 : 2;
+				const auto cellW = (colorStrip->width() - 2. - gap * (rowCols - 1)) / rowCols;
+				const auto col = std::clamp(int((me->position().x() - 1.) / (cellW + gap)), 0, rowCols - 1);
+				const auto idx = std::clamp(row * 3 + col, 0, kColorCount - 1);
 				Extera::Config::Instance().setInt(u"maw_typing_color_mode"_q, idx);
 				colorStrip->update();
 			}
@@ -891,7 +904,6 @@ void ShowSettingsBox(not_null<Window::SessionController*> controller) {
 		addSlider(tr::lng_exd_typing_intensity(tr::now), u"maw_typing_intensity"_q, 30, 150, u"%"_q);
 		addSlider(tr::lng_exd_typing_size(tr::now), u"maw_typing_size"_q, 60, 160, u"%"_q);
 
-		Ui::AddSubsectionTitle(content, tr::lng_exd_typing_test_section());
 		const auto preview = content->add(
 			object_ptr<Ui::InputField>(
 				content,

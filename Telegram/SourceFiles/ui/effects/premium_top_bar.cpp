@@ -81,7 +81,13 @@ void TopBarAbstract::paintEdges(QPainter &p, const QBrush &brush) const {
 }
 
 void TopBarAbstract::paintEdges(QPainter &p) const {
-	if (Maw::Glass::Enabled() || Maw::Glass::Md3ExpressiveMode()) {
+	if (Maw::Glass::Enabled()) {
+		return;
+	}
+	if (Maw::Glass::Md3ExpressiveMode()) {
+		const auto pal = style::CurrentMd3Palette(
+			(st::windowBg->c.lightness() < 128));
+		paintEdges(p, pal.surface);
 		return;
 	}
 	paintEdges(p, st().bg);

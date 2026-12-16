@@ -2411,13 +2411,29 @@ void InnerWidget::paintPeerSearchResult(
 		not_null<const PeerSearchResult*> result,
 		const Ui::PaintContext &context) {
 	QRect fullRect(0, 0, context.width, st::dialogsRowHeight);
-	p.fillRect(
-		fullRect,
-		(context.active
-			? st::dialogsBgActive
-			: context.selected
-			? st::dialogsBgOver
-			: currentBg()));
+	if (Maw::Glass::UnifiedBackground() || Maw::Glass::Md3ExpressiveMode()) {
+		if (context.active || context.selected) {
+			const auto &m = st::dialogsRowActiveMargins;
+			const auto pill = QRectF(
+				m.left(),
+				m.top(),
+				context.width - m.left() - m.right(),
+				st::dialogsRowHeight - m.top() - m.bottom());
+			const auto radius = qreal(std::max(st::dialogsRowActiveRadius, style::ConvertScale(14)));
+			PainterHighQualityEnabler hq(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(context.active ? st::dialogsBgActive : st::dialogsBgOver);
+			p.drawRoundedRect(pill, radius, radius);
+		}
+	} else {
+		p.fillRect(
+			fullRect,
+			(context.active
+				? st::dialogsBgActive
+				: context.selected
+				? st::dialogsBgOver
+				: currentBg()));
+	}
 	if (!context.active) {
 		result->row.paintRipple(p, 0, 0, context.width);
 	}

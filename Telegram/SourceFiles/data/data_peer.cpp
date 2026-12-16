@@ -563,7 +563,11 @@ QImage PeerData::GenerateUserpicImage(
 		} else if (peer->isForum()) {
 			return round(size * Ui::ForumUserpicRadiusMultiplier());
 		} else if (customShape > 0) {
-			QImage mask(image.size(), QImage::Format_ARGB32_Premultiplied);
+			constexpr auto kFormat = QImage::Format_ARGB32_Premultiplied;
+			if (image.format() != kFormat) {
+				image = std::move(image).convertToFormat(kFormat);
+			}
+			QImage mask(image.size(), kFormat);
 			mask.fill(Qt::transparent);
 			{
 				Painter mp(&mask);

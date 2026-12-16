@@ -484,15 +484,21 @@ void SettingsSlider::paintEvent(QPaintEvent *e) {
 			_st.labelTop - padV,
 			range.width + 2 * padH,
 			height);
-		const auto base = st::windowBg->c;
-		const auto accent = st::windowBgActive->c;
-		const auto mix = [](int a, int b) { return int(a + (b - a) * 0.22); };
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
-		p.setBrush(QColor(
-			mix(base.red(), accent.red()),
-			mix(base.green(), accent.green()),
-			mix(base.blue(), accent.blue())));
+		if (style::Md3ExpressiveSurface()) {
+			const auto dark = (st::windowBg->c.lightness() < 128);
+			const auto pal = style::CurrentMd3Palette(dark);
+			p.setBrush(pal.secondaryContainer);
+		} else {
+			const auto base = st::windowBg->c;
+			const auto accent = st::windowBgActive->c;
+			const auto mix = [](int a, int b) { return int(a + (b - a) * 0.22); };
+			p.setBrush(QColor(
+				mix(base.red(), accent.red()),
+				mix(base.green(), accent.green()),
+				mix(base.blue(), accent.blue())));
+		}
 		p.drawRoundedRect(myrtlrect(pill), height / 2., height / 2.);
 	}
 	const auto tabMotion = EnsureTabHover(this);

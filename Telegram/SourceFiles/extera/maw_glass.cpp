@@ -1402,9 +1402,7 @@ void BuildSettingsContent(
 				const auto cell = QRectF(i * cellW + 2.5, 2., cellW - 5., styleStrip->height() - 4.);
 				const auto dist = std::clamp(1. - std::abs(animPos - float64(i)), 0., 1.);
 				p.setPen(Maw::Motion::LerpColor(st::windowSubTextFg->c, st::windowFg->c, dist));
-				QFont f = p.font();
-				f.setBold(dist > 0.5);
-				p.setFont(f);
+				p.setFont((dist > 0.5) ? st::semiboldFont : st::normalFont);
 				p.drawText(cell, Qt::AlignCenter, labels[i]);
 			}
 		}, styleStrip->lifetime());
@@ -1601,9 +1599,7 @@ void BuildSettingsContent(
 				const auto cell = QRectF(i * cellW + 2.5, 2., cellW - 5., animStrip->height() - 4.);
 				const auto dist = std::clamp(1. - std::abs(animPos - float64(i)), 0., 1.);
 				p.setPen(Maw::Motion::LerpColor(st::windowSubTextFg->c, st::windowFg->c, dist));
-				QFont f = p.font();
-				f.setBold(dist > 0.5);
-				p.setFont(f);
+				p.setFont((dist > 0.5) ? st::semiboldFont : st::normalFont);
 				p.drawText(cell, Qt::AlignCenter, labels[i]);
 			}
 		}, animStrip->lifetime());
@@ -1724,7 +1720,7 @@ void BuildSettingsContent(
 		const auto shapeStrip = content->add(
 			object_ptr<Ui::RpWidget>(content),
 			st::boxRowPadding);
-		shapeStrip->resize(shapeStrip->width(), 74);
+		shapeStrip->resize(shapeStrip->width(), 138);
 		shapeStrip->setCursor(style::cur_pointer);
 		shapeStrip->paintRequest() | rpl::on_next([=](QRect) {
 			QPainter p(shapeStrip);
@@ -1733,33 +1729,45 @@ void BuildSettingsContent(
 			const auto rot = AvatarRotate();
 			const auto accent = AccentColor();
 			const auto count = 9;
-			const auto cellW = qreal(shapeStrip->width()) / count;
+			const auto cols = 5;
+			const auto cellW = qreal(shapeStrip->width() - 2.) / cols;
+			const auto cellH = qreal(shapeStrip->height() - 2.) / 2.;
 			const auto labels = std::array<QString, 9>{
 				tr::lng_maw_shape_0(tr::now), tr::lng_maw_shape_1(tr::now), tr::lng_maw_shape_2(tr::now),
 				tr::lng_maw_shape_3(tr::now), tr::lng_maw_shape_4(tr::now), tr::lng_maw_shape_5(tr::now),
 				tr::lng_maw_shape_6(tr::now), tr::lng_maw_shape_7(tr::now), tr::lng_maw_shape_8(tr::now),
 			};
 			for (auto i = 0; i < count; ++i) {
-				const auto cell = QRectF(i * cellW, 0, cellW, shapeStrip->height());
+				const auto row = i / cols;
+				const auto col = i % cols;
+				const auto rowCount = (row == 0) ? 5 : 4;
+				const auto xOff = 1. + (cols - rowCount) * cellW * 0.5;
+				const auto cell = QRectF(xOff + col * cellW, 1. + row * cellH, cellW, cellH);
 				const auto selected = (i == current);
 				if (selected) {
 					PaintGlassPill(p, cell.adjusted(2, 2, -2, -2), 12., accent, 1., true, true);
 				}
-				const auto iconR = QRectF(cell.center().x() - 15., 8., 30., 30.);
+				const auto iconR = QRectF(cell.center().x() - 15., cell.y() + 8., 30., 30.);
 				p.setPen(Qt::NoPen);
 				p.setBrush(selected ? accent : st::windowSubTextFg->c);
 				p.drawPath(AvatarShapePath(iconR, i, rot));
 				p.setPen(selected ? st::windowFg->c : st::windowSubTextFg->c);
-				QFont f = p.font();
-				f.setPixelSize(10);
+				QFont f = st::normalFont;
+				f.setPixelSize(11);
 				p.setFont(f);
-				p.drawText(QRectF(cell.x(), 42., cellW, 24.), Qt::AlignCenter, labels[i]);
+				p.drawText(QRectF(cell.x() + 2., cell.y() + 41., cellW - 4., 22.), Qt::AlignCenter, labels[i]);
 			}
 		}, shapeStrip->lifetime());
 		base::install_event_filter(shapeStrip, [=](not_null<QEvent*> e) {
 			if (e->type() == QEvent::MouseButtonRelease) {
 				const auto me = static_cast<QMouseEvent*>(e.get());
-				const auto idx = std::clamp(int(me->pos().x() * 9 / std::max(1, shapeStrip->width())), 0, 8);
+				const auto cellH = qreal(shapeStrip->height() - 2.) / 2.;
+				const auto row = (me->pos().y() >= 1. + cellH) ? 1 : 0;
+				const auto cellW = qreal(shapeStrip->width() - 2.) / 5.;
+				const auto rowCount = (row == 0) ? 5 : 4;
+				const auto xOff = 1. + (5 - rowCount) * cellW * 0.5;
+				const auto col = std::clamp(int((me->pos().x() - xOff) / std::max(1., cellW)), 0, rowCount - 1);
+				const auto idx = std::clamp(row * 5 + col, 0, 8);
 				Extera::Config::Instance().setInt(u"maw_avatar_shape"_q, idx);
 				SyncSpinTimer();
 				shapeStrip->update();
