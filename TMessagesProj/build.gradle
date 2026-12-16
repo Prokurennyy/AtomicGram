@@ -162,6 +162,13 @@ android {
 
         multiDexEnabled true
 
+        buildConfigField "int", "OWN_API_ID", ownApiId()
+        buildConfigField "String", "OWN_API_HASH", "\"" + ownApiHash() + "\""
+
+        ndk {
+            abiFilters.addAll(OWN_ABIS.split(",").toList())
+        }
+
         externalNativeBuild {
             cmake {
                 version '3.22.1'
@@ -254,6 +261,19 @@ android {
     namespace 'org.telegram.messenger'
 }
 
+
+// Keys from my.telegram.org. Never written to the repository: they come from the
+// environment (GitHub secrets) or from local.properties. Without them the app
+// builds and opens, but signing in does not work.
+def ownApiId() {
+    def value = (System.getenv("TDESKTOP_API_ID") ?: getProps("TDESKTOP_API_ID") ?: "").trim()
+    return value ==~ /[0-9]+/ ? value : "0"
+}
+
+def ownApiHash() {
+    def value = (System.getenv("TDESKTOP_API_HASH") ?: getProps("TDESKTOP_API_HASH") ?: "").trim()
+    return value ==~ /[0-9a-f]{32}/ ? value : ""
+}
 
 def getProps(String propName) {
     def propsFile = rootProject.file('local.properties')

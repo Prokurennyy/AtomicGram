@@ -105,6 +105,9 @@ public class SMSJobController implements NotificationCenter.NotificationCenterDe
     }
 
     public boolean isAvailable() {
+        if (!app.atomicgram.core.OwnPolicy.SMS_JOBS) {
+            return false;
+        }
         if (currentState != STATE_NONE && currentState != STATE_JOINED) {
             checkIsEligible(false, null);
             loadStatus(false);
@@ -113,6 +116,12 @@ public class SMSJobController implements NotificationCenter.NotificationCenterDe
     }
 
     public void checkIsEligible(boolean force, Utilities.Callback<TL_smsjobs.TL_smsjobs_eligibleToJoin> whenDone) {
+        if (!app.atomicgram.core.OwnPolicy.SMS_JOBS) {
+            if (whenDone != null) {
+                whenDone.run(null);
+            }
+            return;
+        }
         if (loadedIsEligible && !force || loadingIsEligible && whenDone == null) return;
         loadingIsEligible = true;
         ConnectionsManager.getInstance(currentAccount).sendRequest(new TL_smsjobs.TL_smsjobs_isEligibleToJoin(), (res, err) -> AndroidUtilities.runOnUIThread(() -> {

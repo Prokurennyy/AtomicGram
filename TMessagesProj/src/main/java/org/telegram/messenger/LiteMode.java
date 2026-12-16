@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import app.atomicgram.core.OwnPolicy;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -267,7 +268,7 @@ public class LiteMode {
 
     public static void loadPreference() {
         int defaultValue = PRESET_HIGH, batteryDefaultValue = BATTERY_HIGH;
-        if (SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW) {
+        if (OwnPolicy.ECONOMY_BY_DEFAULT || SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW) {
             defaultValue = PRESET_LOW;
             batteryDefaultValue = BATTERY_LOW;
         } else if (SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_AVERAGE) {

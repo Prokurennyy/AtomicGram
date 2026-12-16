@@ -1,5 +1,6 @@
 package org.telegram.utils.localization;
 
+import app.atomicgram.core.OwnIdentity;
 import android.content.Context;
 import android.util.SparseArray;
 import android.util.SparseIntArray;
@@ -85,6 +86,7 @@ public class Localization {
         }
 
         public Builder addLocalization(HashMap<String, String> localization) {
+            localization = OwnIdentity.withoutOwnStrings(localization);
             if (localizations == null) {
                 localizations = new SparseArray<>(localization.size());
                 // SparseArray.put shifts existing entries for out-of-order keys.

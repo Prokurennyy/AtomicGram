@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import app.atomicgram.core.OwnIdentity;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.os.SystemClock;
@@ -1839,6 +1840,9 @@ public class PushListenerController {
 
         @Override
         public boolean hasServices() {
+            if (!OwnIdentity.PUSH_ENABLED) {
+                return false;
+            }
             if (hasServices == null) {
                 try {
                     int resultCode = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext);

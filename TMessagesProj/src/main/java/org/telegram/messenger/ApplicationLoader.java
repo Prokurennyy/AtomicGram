@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import app.atomicgram.core.OwnIdentity;
 import org.telegram.messenger.simbinding.SimBindController;
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -173,7 +174,7 @@ public class ApplicationLoader extends Application {
         } catch (Exception e) {
             FileLog.e(e);
         }
-        return new File("/data/data/org.telegram.messenger/files");
+        return new File("/data/data/" + OwnIdentity.PACKAGE + "/files");
     }
 
     public static File getFilesDirFixed(String child) {
@@ -395,7 +396,7 @@ public class ApplicationLoader extends Application {
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", !OwnIdentity.PUSH_ENABLED);
         }
         if (enabled) {
             try {

@@ -1,0 +1,80 @@
+name: Android
+
+on:
+  push:
+    branches: [android]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+
+      - uses: actions/checkout@v4
+
+      - name: Check our core
+        run: python3 tools/own/check.py
+
+      - name: Submodules
+        run: git submodule update --init --recursive --depth 1 --jobs 4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          set +o pipefail
+          M="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$M" --licenses > /dev/null
+          "$M" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Build
+        env:
+          TDESKTOP_API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [ -n "$TDESKTOP_API_ID" ] || echo "::warning::No Telegram keys: the app opens, signing in does not work"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > TMessagesProj/config/release.keystore
+            export ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            export ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS="$KEY_ALIAS"
+          else
+            echo "::warning::Test signature, do not give this APK to other people"
+          fi
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=4 :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace
+
+      - name: Collect
+        run: |
+          mkdir out
+          find TMessagesProj_AppStandalone/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          ls -l out
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging out/*.apk | grep -E "^package|^application-label:|^native-code|SEND_SMS"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AtomicGram-android
+          path: out/*.apk
+          if-no-files-found: error
