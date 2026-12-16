@@ -1,9 +1,9 @@
-#define MyAppShortName "MawGram"
-#define MyAppName "MawGram"
-#define MyAppPublisher "MawGram"
-#define MyAppURL "https://github.com/mawwki/MawGram"
-#define MyAppExeName "Telegram.exe"
-#define MyAppId "7D324782-E0D8-4A3C-BCF8-ECABD916542F"
+#define MyAppShortName "NoirGram"
+#define MyAppName "NoirGram"
+#define MyAppPublisher "NoirGram"
+#define MyAppURL "https://github.com/Prokurennyy/NoirGram"
+#define MyAppExeName "NoirGram.exe"
+#define MyAppId "BA16208B-AEDE-5781-9E71-5ED337941E5D"
 #define CurrentYear GetDateTimeString('yyyy','','')
 
 [Setup]
@@ -24,7 +24,7 @@ AllowNoIcons=yes
 OutputDir={#ReleasePath}
 SetupIconFile={#SourcePath}..\Resources\art\icon256.ico
 UninstallDisplayName={#MyAppName}
-UninstallDisplayIcon={app}\Telegram.exe
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
 DisableStartupPrompt=yes
@@ -78,19 +78,16 @@ Name: "ua";      MessagesFile: "compiler:Languages\Ukrainian.isl"
 
 [CustomMessages]
 TgWsProxy=tg-ws-proxy (connection via WebSocket)
-AyuFeatures=AyuGram features (ghost mode, deleted messages)
 Components=Components:
 ru.TgWsProxy=tg-ws-proxy (подключение через WebSocket)
-ru.AyuFeatures=Функции AyuGram (режим призрака, удалённые сообщения)
 ru.Components=Компоненты:
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "tgws"; Description: "{cm:TgWsProxy}"; GroupDescription: "{cm:Components}"
-Name: "ayu"; Description: "{cm:AyuFeatures}"; GroupDescription: "{cm:Components}"; Flags: unchecked
 
 [Files]
-Source: "{#ReleasePath}\Telegram.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#ReleasePath}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 #if FileExists(ReleasePath + "\\Updater.exe")
 Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 #endif
@@ -239,13 +236,6 @@ var ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
-    if not (WizardSilent and FileExists(ExpandConstant('{app}\exd_install.conf'))) then
-    begin
-      if WizardIsTaskSelected('ayu') then
-        SaveStringToFile(ExpandConstant('{app}\exd_install.conf'), 'ayu=1' + #13#10, False)
-      else
-        SaveStringToFile(ExpandConstant('{app}\exd_install.conf'), 'ayu=0' + #13#10, False);
-    end;
     HasNewKey := RegKeyExists(HKEY_CURRENT_USER, 'Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{{#MyAppId}}_is1') or RegKeyExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#MyAppId}}_is1');
     HasOldKey := RegKeyExists(HKEY_LOCAL_MACHINE, 'SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\{{#MyAppId}}_is1') or RegKeyExists(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{{#MyAppId}}_is1');
     UserDesktopLnk := ExpandFileName(GetShellFolderByCSIDL(CSIDL_DESKTOPDIRECTORY, False) + '\{#MyAppShortName}.lnk');

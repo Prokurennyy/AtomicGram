@@ -8,6 +8,7 @@
 #include "data/data_user.h"
 #include "extera/extera_config.h"
 #include "main/main_session.h"
+#include "own/own_identity.h"
 #include "settings.h"
 
 #include <QtCore/QDir>
@@ -20,7 +21,7 @@
 namespace Exd::SettingsSync {
 namespace {
 
-const auto kBot = u"MawGram_bot"_q;
+const auto kBot = QString::fromLatin1(Own::Identity::kSyncBot);
 const auto kCountKey = u"exd_settings"_q;
 const auto kChunkPrefix = u"exd_settings_"_q;
 const auto kUpdatedKey = u"exd_settings_updated"_q;
@@ -105,6 +106,10 @@ void ApplySettings(const QJsonObject &settings) {
 void WithBot(
 		not_null<Main::Session*> session,
 		Fn<void(UserData*)> done) {
+	if (!Own::Identity::HasSyncBot()) {
+		done(nullptr);
+		return;
+	}
 	if (const auto peer = session->data().peerByUsername(kBot)) {
 		done(peer->asUser());
 		return;

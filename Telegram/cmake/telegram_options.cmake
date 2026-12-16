@@ -10,6 +10,7 @@ set(TDESKTOP_API_ID "0" CACHE STRING "Provide 'api_id' for the Telegram API acce
 set(TDESKTOP_API_HASH "" CACHE STRING "Provide 'api_hash' for the Telegram API access.")
 
 if (TDESKTOP_API_TEST)
+    message(WARNING "Test API credentials: good for checking that the code compiles, signing in will most likely fail.")
     set(TDESKTOP_API_ID 17349)
     set(TDESKTOP_API_HASH 344583e45741c457fe1862106095a5eb)
 endif()

@@ -7,6 +7,7 @@
 #include "extera/maw_glass.h"
 #include "extera/maw_motion.h"
 #include "extera/maw_video_bg.h"
+#include "own/own_policy.h"
 #include "ui/effects/animations.h"
 #include "ui/painter.h"
 #include "ui/rp_widget.h"
@@ -224,7 +225,7 @@ public:
 	}
 
 	// 3. Cats on Composer
-	{
+	if (!Own::Policy::IsLocked(u"cats_enabled"_q)) {
 		const auto on = Extera::Bool(u"cats_enabled"_q);
 		const auto count = std::clamp(Extera::Int(u"cats_count"_q), 1, 10);
 		const auto w = on ? std::min(18, 9 + count) : 0;
@@ -378,7 +379,7 @@ public:
 	}
 
 	// 10. UI Bass Sounds
-	{
+	if (!Own::Policy::IsLocked(u"maw_bass_sounds"_q)) {
 		const auto on = Extera::Bool(u"maw_bass_sounds"_q);
 		const auto w = on ? 3 : 0;
 		list.push_back({
@@ -946,6 +947,9 @@ void BuildSectionContent(
 	// 4. Fine-Grained Controls & Sliders
 	// ========================================================================
 	const auto addToggle = [&](const QString &title, const QString &key, bool needsSync = true) {
+		if (Own::Policy::IsLocked(key)) {
+			return;
+		}
 		const auto btn = content->add(object_ptr<Ui::SettingsButton>(
 			content,
 			rpl::single(title),
@@ -1020,7 +1024,7 @@ void BuildSectionContent(
 	Ui::AddDivider(content);
 	Ui::AddSkip(content);
 	Ui::AddSubsectionTitle(content, rpl::single(u"Анимации и эффекты"_q));
-	addToggle(u"Анимации интерфейса MawGram"_q, u"maw_anim_enabled"_q, true);
+	addToggle(u"Анимации интерфейса NoirGram"_q, u"maw_anim_enabled"_q, true);
 	addToggle(u"Анимации при наведении"_q, u"maw_anim_hover"_q, true);
 	addToggle(u"Анимация появления сообщений"_q, u"maw_anim_messages"_q, true);
 	addToggle(u"Коты на поле ввода"_q, u"cats_enabled"_q, false);

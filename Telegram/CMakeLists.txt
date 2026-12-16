@@ -2958,7 +2958,7 @@ else()
         set(bundle_identifier "com.tdesktop.Telegram")
     endif()
     set(bundle_entitlements "Telegram.entitlements")
-    set(output_name "MawGram")
+    set(output_name "NoirGram")
 endif()
 
 if (CMAKE_GENERATOR STREQUAL Xcode)
@@ -3012,12 +3012,13 @@ endif()
 
 set_target_properties(Telegram PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${output_folder})
 
-if (WIN32 AND EXISTS "${libs_loc}/python311/include/Python.h")
-    target_include_directories(Telegram PRIVATE ${libs_loc}/python311/include)
-    target_link_libraries(Telegram PRIVATE ${libs_loc}/python311/libs/python311.lib)
+if (WIN32 AND EXISTS "${libs_loc}/python312/include/Python.h")
+    target_include_directories(Telegram PRIVATE ${libs_loc}/python312/include)
+    target_link_directories(Telegram PRIVATE ${libs_loc}/python312/libs)
+    target_link_libraries(Telegram PRIVATE ${libs_loc}/python312/libs/python312.lib)
     target_link_libraries(Telegram PRIVATE Dnsapi)
     add_custom_command(TARGET Telegram POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${libs_loc}/python311/embed $<TARGET_FILE_DIR:Telegram>/python
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${libs_loc}/python312/embed $<TARGET_FILE_DIR:Telegram>/python
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
     )
 else()
@@ -3030,17 +3031,8 @@ else()
 endif()
 if (WIN32)
     target_link_libraries(Telegram PRIVATE Dnsapi)
-    # MawGram: bundle the embedded interpreter and tg-ws-proxy sources so the
+    # NoirGram: bundle the embedded interpreter and tg-ws-proxy sources so the
     # built-in WebSocket proxy is actually available at runtime.
-    # Use the real CPython interpreter, not a venv launcher (which needs pyvenv.cfg).
-    set(MAWGRAM_PYTHONW "$ENV{LOCALAPPDATA}/Programs/Python/Python312/pythonw.exe")
-    if (EXISTS "${MAWGRAM_PYTHONW}")
-        add_custom_command(TARGET Telegram POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${MAWGRAM_PYTHONW}"
-                "$<TARGET_FILE_DIR:Telegram>/python/pythonw.exe"
-        )
-    endif()
     add_custom_command(TARGET Telegram POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/tgws"
@@ -3050,7 +3042,7 @@ if (WIN32)
             "$<TARGET_FILE_DIR:Telegram>/python/Lib/site-packages"
     )
 elseif (LINUX)
-    # MawGram: the bundled Python 3.11 runtime lives next to the binary.
+    # NoirGram: the bundled Python 3.11 runtime lives next to the binary.
     # Do NOT pass "-Wl,-rpath,$ORIGIN/..." through target_link_options: the
     # build shell expands $ORIGIN to an empty string. BUILD_RPATH is escaped
     # correctly by CMake, and --enable-new-dtags makes it a DT_RUNPATH.
@@ -3065,7 +3057,7 @@ elseif (LINUX)
             "$<TARGET_FILE_DIR:Telegram>/python/tgws"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/Resources/art/logo_256.png"
-            "$<TARGET_FILE_DIR:Telegram>/MawGram.png"
+            "$<TARGET_FILE_DIR:Telegram>/NoirGram.png"
     )
 endif()
 
@@ -3079,7 +3071,6 @@ if (MSVC)
         # Keep delay-load protection across Qt variants with different imports.
         /IGNORE:4199
         /DELAYLOAD:secur32.dll
-        /DELAYLOAD:python311.dll
         /DELAYLOAD:python312.dll
         /DELAYLOAD:winmm.dll
         /DELAYLOAD:ws2_32.dll

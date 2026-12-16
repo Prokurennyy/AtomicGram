@@ -32,6 +32,9 @@ PRIVATE
     lang/lang_text_entity.cpp
     lang/lang_text_entity.h
     lang/lang_values.h
+    own/own_identity.h
+    own/own_policy.cpp
+    own/own_policy.h
 )
 
 target_include_directories(td_lang

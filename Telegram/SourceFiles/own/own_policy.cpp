@@ -1,0 +1,70 @@
+// NoirGram own core: which inherited settings we change. GPL-3.0.
+#include "own/own_policy.h"
+
+namespace Own::Policy {
+
+const QJsonObject &Locked() {
+	static const auto result = QJsonObject{
+		// Ghost mode, forbidden by section 1.4 of the Telegram API terms.
+		{ QStringLiteral("ayu_features"), false },
+		{ QStringLiteral("ayu_ghost"), false },
+		{ QStringLiteral("ghost_read"), false },
+		{ QStringLiteral("ghost_stories"), false },
+		{ QStringLiteral("ghost_online"), false },
+		{ QStringLiteral("ghost_typing"), false },
+		{ QStringLiteral("ghost_offline"), false },
+		// Keeping self-destructing media, same section.
+		{ QStringLiteral("exd_save_ttl"), false },
+		// Cats and interface sounds.
+		{ QStringLiteral("cats_enabled"), false },
+		{ QStringLiteral("cat_notify"), false },
+		{ QStringLiteral("maw_bass_sounds"), false },
+		// Settings sync went through a bot of the parent project.
+		{ QStringLiteral("exd_sync_auto"), false },
+		{ QStringLiteral("exd_sync_keys"), false },
+	};
+	return result;
+}
+
+bool IsLocked(const QString &key) {
+	return Locked().contains(key);
+}
+
+const QJsonObject &Defaults() {
+	static const auto result = QJsonObject{
+		// Monochrome base: no glass, no wallpaper motion, neutral accent.
+		{ QStringLiteral("maw_glass"), false },
+		{ QStringLiteral("maw_glass_unified_bg"), false },
+		{ QStringLiteral("maw_accent_color"), QStringLiteral("#8C8C8C") },
+		{ QStringLiteral("maw_opt_static_md3e"), true },
+		{ QStringLiteral("maw_motion_blur"), false },
+		{ QStringLiteral("maw_onboarding_done"), true },
+		// Less clutter.
+		{ QStringLiteral("maw_lite_hide_wallet"), true },
+		{ QStringLiteral("maw_lite_hide_stars"), true },
+		{ QStringLiteral("maw_lite_hide_gifts"), true },
+		{ QStringLiteral("maw_lite_hide_premium"), true },
+		{ QStringLiteral("maw_lite_hide_business"), true },
+		// Sensitive features are opt-in.
+		{ QStringLiteral("ayu_keep_deleted"), false },
+		{ QStringLiteral("ayu_save_deleted"), false },
+		{ QStringLiteral("ayu_edit_history"), false },
+		{ QStringLiteral("ayu_save_bots"), false },
+		{ QStringLiteral("ayu_bypass_protection"), false },
+		{ QStringLiteral("premium_no_ads"), false },
+		{ QStringLiteral("plugins_developer_mode"), false },
+		{ QStringLiteral("plugins_unknown_sources"), false },
+	};
+	return result;
+}
+
+QJsonObject Merge(QJsonObject parent) {
+	for (const auto &layer : { Defaults(), Locked() }) {
+		for (auto i = layer.begin(); i != layer.end(); ++i) {
+			parent.insert(i.key(), i.value());
+		}
+	}
+	return parent;
+}
+
+} // namespace Own::Policy

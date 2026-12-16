@@ -7,6 +7,8 @@
 #include "core/application.h"
 #include "core/file_utilities.h"
 #include "core/version.h"
+#include "own/own_identity.h"
+#include "own/own_policy.h"
 #include "window/notifications_manager.h"
 #include "extera/extera_app_icon.h"
 #include "extera/exd_md3.h"
@@ -127,6 +129,9 @@ void AddToggle(
 		rpl::producer<QString> subtitle = nullptr,
 		bool longSubtitle = false,
 		const style::icon *icon = nullptr) {
+	if (Own::Policy::IsLocked(key)) {
+		return;
+	}
 	const auto withSubtitle = bool(subtitle);
 	const auto &subtitleSt = st::exteraButtonWithSubtitle;
 	const auto button = builder.addButton({
@@ -989,8 +994,8 @@ void AddSupportSteps(not_null<Ui::GenericBox*> box) {
 		tr::lng_exd_support_step1_text(
 			lt_link,
 			rpl::single(Ui::Text::Link(
-				u"@MawGram_bot"_q,
-				u"https://t.me/MawGram_bot?start=support"_q)),
+				('@' + QString::fromLatin1(Own::Identity::kSyncBot)),
+				Own::Identity::RepositoryUrl())),
 			tr::marked));
 	step(
 		&st::menuIconPhoto,
@@ -998,8 +1003,8 @@ void AddSupportSteps(not_null<Ui::GenericBox*> box) {
 		tr::lng_exd_support_step2_text(
 			lt_user,
 			rpl::single(Ui::Text::Link(
-				u"@MawGram_bot"_q,
-				u"https://t.me/MawGram_bot?start=support"_q)),
+				('@' + QString::fromLatin1(Own::Identity::kSyncBot)),
+				Own::Identity::RepositoryUrl())),
 			tr::marked));
 	step(
 		&st::menuIconPremium,
@@ -1107,7 +1112,7 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 
 		box->addButton(tr::lng_exd_badge_contact(), [=] {
 			UrlClickHandler::Open(
-				u"https://t.me/MawGram_bot?start=support"_q);
+				Own::Identity::RepositoryUrl());
 			box->closeBox();
 		});
 	}));
@@ -3605,35 +3610,20 @@ void PartPlugins2(SectionBuilder &builder) {
 void PartOther0(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
 
-	builder.addSkip();
-	builder.addSubsectionTitle(rpl::single(u"Первичная настройка"_q));
-	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/maw_onboarding_restart"_q,
-			.title = rpl::single(u"Пройти мастер настройки заново"_q),
-			.icon = { &st::menuIconPalette },
-			.onClick = [=] {
-				if (controller) {
-					Maw::Onboarding::Show(controller);
-				}
-			},
-			.keywords = { u"onboarding"_q, u"wizard"_q, u"komaru"_q, u"мастер"_q, u"настройка"_q, u"комару"_q },
+	if (Own::Identity::HasSyncBot()) {
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_exd_badge_title());
+		builder.card([&] {
+			builder.addButton({
+				.id = u"extera/badge_buy"_q,
+				.title = tr::lng_exd_badge_get(),
+				.icon = { &st::menuIconPremium },
+				.onClick = [=] { ShowBadgeInfoBox(controller); },
+				.keywords = { u"badge"_q, u"verified"_q },
+			});
 		});
-	});
-	AddAbout(builder, rpl::single(u"Откроет 3D-карусель первичной настройки MawGram: стиль, 25 HD-обоев, акцент, масштаб, аватарки, иконку, анимации и панели."_q));
-
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_exd_badge_title());
-	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/badge_buy"_q,
-			.title = tr::lng_exd_badge_get(),
-			.icon = { &st::menuIconPremium },
-			.onClick = [=] { ShowBadgeInfoBox(controller); },
-			.keywords = { u"badge"_q, u"verified"_q },
-		});
-	});
-	AddAbout(builder, tr::lng_exd_badge_about());
+		AddAbout(builder, tr::lng_exd_badge_about());
+	}
 
 	builder.addSkip();
 	builder.card([&] {
@@ -3653,59 +3643,61 @@ void PartOther0(SectionBuilder &builder) {
 	});
 	AddAbout(builder, tr::lng_exd_default_client_about());
 
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_maw_sounds_title());
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"maw_bass_sounds"_q,
-			tr::lng_maw_bass_sounds(),
-			{});
-		auto bassVolumes = std::vector<int>();
-		for (auto v = 0; v <= 100; v += 5) {
-			bassVolumes.push_back(v);
-		}
-		AddSlider(
-			builder,
-			u"maw_bass_volume"_q,
-			tr::lng_maw_bass_volume,
-			std::move(bassVolumes),
-			{},
-			[](int value) {
-				return QString::number(value) + u"%"_q;
-			},
-			false);
-		AddToggle(
-			builder,
-			u"maw_bass_sound_scroll"_q,
-			rpl::single(u"Звук при прокрутке"_q),
-			{});
-		AddToggle(
-			builder,
-			u"maw_bass_sound_click"_q,
-			rpl::single(u"Звук при кликах"_q),
-			{});
-		AddToggle(
-			builder,
-			u"maw_bass_sound_send"_q,
-			rpl::single(u"Звук при отправке сообщений"_q),
-			{});
-		AddToggle(
-			builder,
-			u"maw_bass_sound_switch"_q,
-			rpl::single(u"Звук при переключении тумблеров"_q),
-			{});
-		AddToggle(
-			builder,
-			u"maw_bass_sound_open"_q,
-			rpl::single(u"Звук при открытии экранов и чатов"_q),
-			{});
-		AddToggle(
-			builder,
-			u"maw_bass_sound_back"_q,
-			rpl::single(u"Звук при возврате назад (Esc)"_q),
-			{});
-	});
+	if (!Own::Policy::IsLocked(u"maw_bass_sounds"_q)) {
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_maw_sounds_title());
+		builder.card([&] {
+			AddToggle(
+				builder,
+				u"maw_bass_sounds"_q,
+				tr::lng_maw_bass_sounds(),
+				{});
+			auto bassVolumes = std::vector<int>();
+			for (auto v = 0; v <= 100; v += 5) {
+				bassVolumes.push_back(v);
+			}
+			AddSlider(
+				builder,
+				u"maw_bass_volume"_q,
+				tr::lng_maw_bass_volume,
+				std::move(bassVolumes),
+				{},
+				[](int value) {
+					return QString::number(value) + u"%"_q;
+				},
+				false);
+			AddToggle(
+				builder,
+				u"maw_bass_sound_scroll"_q,
+				rpl::single(u"Звук при прокрутке"_q),
+				{});
+			AddToggle(
+				builder,
+				u"maw_bass_sound_click"_q,
+				rpl::single(u"Звук при кликах"_q),
+				{});
+			AddToggle(
+				builder,
+				u"maw_bass_sound_send"_q,
+				rpl::single(u"Звук при отправке сообщений"_q),
+				{});
+			AddToggle(
+				builder,
+				u"maw_bass_sound_switch"_q,
+				rpl::single(u"Звук при переключении тумблеров"_q),
+				{});
+			AddToggle(
+				builder,
+				u"maw_bass_sound_open"_q,
+				rpl::single(u"Звук при открытии экранов и чатов"_q),
+				{});
+			AddToggle(
+				builder,
+				u"maw_bass_sound_back"_q,
+				rpl::single(u"Звук при возврате назад (Esc)"_q),
+				{});
+		});
+	}
 }
 
 void PartOther1(SectionBuilder &builder) {
@@ -3878,31 +3870,10 @@ void PartMain2(SectionBuilder &builder) {
 	builder.card([&] {
 		AddLink(
 			builder,
-			u"developer"_q,
-			tr::lng_extera_port_developer(),
-			u"@metawka"_q,
-			u"https://t.me/metawka"_q,
-			{ &st::exteraIconDeveloper });
-		AddLink(
-			builder,
-			u"channel"_q,
-			tr::lng_extera_channel(),
-			u"@MawGram"_q,
-			u"https://t.me/MawGram"_q,
-			{ &st::exteraIconChannel });
-		AddLink(
-			builder,
-			u"forum"_q,
-			tr::lng_extera_forum(),
-			u"@MawGramChat"_q,
-			u"https://t.me/MawGramChat"_q,
-			{ &st::exteraIconForum });
-		AddLink(
-			builder,
 			u"website"_q,
 			tr::lng_extera_website(),
-			u"github.com/mawwki/MawGram"_q,
-			u"https://github.com/mawwki/MawGram"_q,
+			Own::Identity::RepositoryLabel(),
+			Own::Identity::RepositoryUrl(),
 			{ &st::exteraIconWebsite });
 	});
 }
@@ -4219,7 +4190,6 @@ void FillSearchResults(
 		ExteraPrivacyId(),
 		ExteraNetworkId(),
 		ExteraUpdatesId(),
-		ExteraSupportId(),
 		ExteraOptimizationId(),
 	};
 }
@@ -4328,11 +4298,6 @@ void AddCategoryGrid(SectionBuilder &builder) {
 				&st::menuIconRestore,
 				ExteraUpdatesId,
 				QColor(0x3C, 0xB3, 0x71) },
-			{ [] { return tr::lng_exd_cat_fun(); },
-				[] { return tr::lng_exd_cat_fun_about(); },
-				&st::menuIconLike,
-				ExteraSupportId,
-				QColor(0x9C, 0x6C, 0xEF) },
 		});
 		const auto count = int(cards->size());
 		const auto rows = (count + 1) / 2;
@@ -4711,7 +4676,7 @@ void PartPluginsLinks(SectionBuilder &builder) {
 			u"plugins_docs"_q,
 			tr::lng_extera_plugins_docs(),
 			QString(),
-			u"https://github.com/mawwki/MawGram/docs/"_q,
+			(Own::Identity::RepositoryUrl() + u"/tree/main/docs/sdk"_q),
 			{ &st::menuIconFaq });
 		for (const auto &source : Extera::PluginTrust::Sources()) {
 			if (source.id == 2189715950ULL
@@ -4831,8 +4796,8 @@ void BuildAiChat(SectionBuilder &builder) {
 					u"Kimi (Moonshot AI)"_q,
 					u"OpenRouter Free (DeepSeek V3)"_q,
 					isRu
-						? u"OpenCode CLI (Агент MawGram)"_q
-						: u"OpenCode CLI (MawGram Agent)"_q,
+						? u"OpenCode CLI (Агент NoirGram)"_q
+						: u"OpenCode CLI (NoirGram Agent)"_q,
 				};
 			};
 			const auto optionText = [=](int index) {
@@ -5164,6 +5129,10 @@ void BuildPlugins(SectionBuilder &builder) {
 void PartAyuInner(SectionBuilder &builder);
 
 void PartAyu(SectionBuilder &builder) {
+	if (Own::Policy::IsLocked(u"ayu_features"_q)) {
+		PartAyuInner(builder);
+		return;
+	}
 	builder.addSkip();
 	builder.card([&] {
 		AddToggle(
@@ -5179,26 +5148,28 @@ void PartAyu(SectionBuilder &builder) {
 }
 
 void PartAyuInner(SectionBuilder &builder) {
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_exd_ayu_ghost());
-	builder.card([&] {
-		AddSwitchGroup(
-			builder,
-			u"ghost_mode"_q,
-			tr::lng_exd_ayu_ghost_mode,
-			{
-				{ u"ghost_read"_q, &tr::lng_exd_ayu_ghost_read },
-				{ u"ghost_stories"_q, &tr::lng_exd_ayu_ghost_stories },
-				{ u"ghost_online"_q, &tr::lng_exd_ayu_ghost_online },
-				{ u"ghost_typing"_q, &tr::lng_exd_ayu_ghost_typing },
-				{ u"ghost_offline"_q, &tr::lng_exd_ayu_ghost_offline },
-			});
-		AddToggle(
-			builder,
-			u"ayu_ghost_read_after"_q,
-			tr::lng_exd_ayu_ghost_read_after());
-	});
-	AddAbout(builder, tr::lng_exd_ayu_ghost_about());
+	if (!Own::Policy::IsLocked(u"ghost_read"_q)) {
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_exd_ayu_ghost());
+		builder.card([&] {
+			AddSwitchGroup(
+				builder,
+				u"ghost_mode"_q,
+				tr::lng_exd_ayu_ghost_mode,
+				{
+					{ u"ghost_read"_q, &tr::lng_exd_ayu_ghost_read },
+					{ u"ghost_stories"_q, &tr::lng_exd_ayu_ghost_stories },
+					{ u"ghost_online"_q, &tr::lng_exd_ayu_ghost_online },
+					{ u"ghost_typing"_q, &tr::lng_exd_ayu_ghost_typing },
+					{ u"ghost_offline"_q, &tr::lng_exd_ayu_ghost_offline },
+				});
+			AddToggle(
+				builder,
+				u"ayu_ghost_read_after"_q,
+				tr::lng_exd_ayu_ghost_read_after());
+		});
+		AddAbout(builder, tr::lng_exd_ayu_ghost_about());
+	}
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_exd_ayu_spy());
@@ -5447,6 +5418,9 @@ void BuildUpdates(SectionBuilder &builder) {
 }
 
 void BuildFun(SectionBuilder &builder) {
+	if (Own::Policy::IsLocked(u"cats_enabled"_q)) {
+		return;
+	}
 	AddCategorySearch(builder, { ExteraSupportId() }, [&] {
 		builder.addSkip();
 		builder.card([&] {
@@ -5585,116 +5559,118 @@ void PartOtherSync(SectionBuilder &builder) {
 	if (!controller) {
 		return;
 	}
-	const auto session = &controller->session();
-	const auto local = std::make_shared<rpl::variable<QString>>(
-		ExdSyncDateText(Exd::SettingsSync::LocalDate()));
-	const auto cloud = std::make_shared<rpl::variable<QString>>(
-		tr::lng_exd_sync_checking(tr::now));
-	const auto refresh = [=] {
-		*local = ExdSyncDateText(Exd::SettingsSync::LocalDate());
-		Exd::SettingsSync::FetchCloudDate(session, [=](
-				TimeId date,
-				QString error) {
-			*cloud = error.isEmpty()
-				? ExdSyncDateText(date)
-				: tr::lng_exd_sync_unavailable(tr::now);
-		});
-	};
-	refresh();
+	if (Own::Identity::HasSyncBot()) {
+		const auto session = &controller->session();
+		const auto local = std::make_shared<rpl::variable<QString>>(
+			ExdSyncDateText(Exd::SettingsSync::LocalDate()));
+		const auto cloud = std::make_shared<rpl::variable<QString>>(
+			tr::lng_exd_sync_checking(tr::now));
+		const auto refresh = [=] {
+			*local = ExdSyncDateText(Exd::SettingsSync::LocalDate());
+			Exd::SettingsSync::FetchCloudDate(session, [=](
+					TimeId date,
+					QString error) {
+				*cloud = error.isEmpty()
+					? ExdSyncDateText(date)
+					: tr::lng_exd_sync_unavailable(tr::now);
+			});
+		};
+		refresh();
 
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_exd_sync_title());
-	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/sync_local"_q,
-			.title = tr::lng_exd_sync_local(),
-			.st = &st::settingsButtonNoIcon,
-			.label = local->value(),
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_exd_sync_title());
+		builder.card([&] {
+			builder.addButton({
+				.id = u"extera/sync_local"_q,
+				.title = tr::lng_exd_sync_local(),
+				.st = &st::settingsButtonNoIcon,
+				.label = local->value(),
+			});
+			builder.addButton({
+				.id = u"extera/sync_cloud"_q,
+				.title = tr::lng_exd_sync_cloud(),
+				.st = &st::settingsButtonNoIcon,
+				.label = cloud->value(),
+				.onClick = refresh,
+			});
 		});
-		builder.addButton({
-			.id = u"extera/sync_cloud"_q,
-			.title = tr::lng_exd_sync_cloud(),
-			.st = &st::settingsButtonNoIcon,
-			.label = cloud->value(),
-			.onClick = refresh,
+		builder.addSkip();
+		builder.card([&] {
+			builder.addButton({
+				.id = u"extera/sync_upload"_q,
+				.title = tr::lng_exd_sync_upload(),
+				.icon = { &st::exteraIconExport },
+				.onClick = [=] {
+					Exd::SettingsSync::Upload(session, [=](QString error) {
+						controller->showToast(error.isEmpty()
+							? tr::lng_exd_sync_uploaded(tr::now)
+							: ExdSyncError(error));
+						refresh();
+					});
+				},
+				.keywords = { u"sync"_q, u"cloud"_q, u"backup"_q },
+			});
+			builder.addButton({
+				.id = u"extera/sync_restore"_q,
+				.title = tr::lng_exd_sync_restore(),
+				.icon = { &st::exteraIconImport },
+				.onClick = [=] {
+					controller->show(Ui::MakeConfirmBox({
+						.text = tr::lng_exd_sync_restore_sure(),
+						.confirmed = [=](Fn<void()> close) {
+							close();
+							Exd::SettingsSync::Restore(session, [=](
+									QString error) {
+								controller->showToast(error.isEmpty()
+									? tr::lng_exd_sync_restored(tr::now)
+									: ExdSyncError(error));
+								refresh();
+							});
+						},
+						.confirmText = tr::lng_exd_sync_restore(),
+					}));
+				},
+				.keywords = { u"sync"_q, u"cloud"_q, u"restore"_q },
+			});
+			builder.addButton({
+				.id = u"extera/sync_clear"_q,
+				.title = tr::lng_exd_sync_clear(),
+				.icon = { &st::exteraIconReset },
+				.onClick = [=] {
+					controller->show(Ui::MakeConfirmBox({
+						.text = tr::lng_exd_sync_clear_sure(),
+						.confirmed = [=](Fn<void()> close) {
+							close();
+							Exd::SettingsSync::Clear(session, [=](
+									QString error) {
+								controller->showToast(error.isEmpty()
+									? tr::lng_exd_sync_cleared(tr::now)
+									: ExdSyncError(error));
+								refresh();
+							});
+						},
+						.confirmText = tr::lng_exd_sync_clear(),
+						.confirmStyle = &st::attentionBoxButton,
+					}));
+				},
+				.keywords = { u"sync"_q, u"cloud"_q },
+			});
 		});
-	});
-	builder.addSkip();
-	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/sync_upload"_q,
-			.title = tr::lng_exd_sync_upload(),
-			.icon = { &st::exteraIconExport },
-			.onClick = [=] {
-				Exd::SettingsSync::Upload(session, [=](QString error) {
-					controller->showToast(error.isEmpty()
-						? tr::lng_exd_sync_uploaded(tr::now)
-						: ExdSyncError(error));
-					refresh();
-				});
-			},
-			.keywords = { u"sync"_q, u"cloud"_q, u"backup"_q },
+		builder.addSkip();
+		builder.card([&] {
+			AddToggle(
+				builder,
+				u"exd_sync_auto"_q,
+				tr::lng_exd_sync_auto(),
+				{ u"sync"_q, u"cloud"_q });
+			AddToggle(
+				builder,
+				u"exd_sync_keys"_q,
+				tr::lng_exd_sync_keys(),
+				{ u"sync"_q, u"api"_q });
 		});
-		builder.addButton({
-			.id = u"extera/sync_restore"_q,
-			.title = tr::lng_exd_sync_restore(),
-			.icon = { &st::exteraIconImport },
-			.onClick = [=] {
-				controller->show(Ui::MakeConfirmBox({
-					.text = tr::lng_exd_sync_restore_sure(),
-					.confirmed = [=](Fn<void()> close) {
-						close();
-						Exd::SettingsSync::Restore(session, [=](
-								QString error) {
-							controller->showToast(error.isEmpty()
-								? tr::lng_exd_sync_restored(tr::now)
-								: ExdSyncError(error));
-							refresh();
-						});
-					},
-					.confirmText = tr::lng_exd_sync_restore(),
-				}));
-			},
-			.keywords = { u"sync"_q, u"cloud"_q, u"restore"_q },
-		});
-		builder.addButton({
-			.id = u"extera/sync_clear"_q,
-			.title = tr::lng_exd_sync_clear(),
-			.icon = { &st::exteraIconReset },
-			.onClick = [=] {
-				controller->show(Ui::MakeConfirmBox({
-					.text = tr::lng_exd_sync_clear_sure(),
-					.confirmed = [=](Fn<void()> close) {
-						close();
-						Exd::SettingsSync::Clear(session, [=](
-								QString error) {
-							controller->showToast(error.isEmpty()
-								? tr::lng_exd_sync_cleared(tr::now)
-								: ExdSyncError(error));
-							refresh();
-						});
-					},
-					.confirmText = tr::lng_exd_sync_clear(),
-					.confirmStyle = &st::attentionBoxButton,
-				}));
-			},
-			.keywords = { u"sync"_q, u"cloud"_q },
-		});
-	});
-	builder.addSkip();
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"exd_sync_auto"_q,
-			tr::lng_exd_sync_auto(),
-			{ u"sync"_q, u"cloud"_q });
-		AddToggle(
-			builder,
-			u"exd_sync_keys"_q,
-			tr::lng_exd_sync_keys(),
-			{ u"sync"_q, u"api"_q });
-	});
-	AddAbout(builder, tr::lng_exd_sync_about());
+		AddAbout(builder, tr::lng_exd_sync_about());
+	}
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_exd_presets());
@@ -5975,6 +5951,10 @@ void ShowExteraAppIconBox(not_null<Window::SessionController*> controller) {
 }
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
+	if (!Own::Identity::HasSyncBot()) {
+		UrlClickHandler::Open(Own::Identity::RepositoryUrl());
+		return;
+	}
 	ShowBadgeInfoBox(controller);
 }
 
@@ -5982,6 +5962,9 @@ void SendBadgeCommand(
 		not_null<Main::Session*> session,
 		DocumentId emoji,
 		const QString &name) {
+	if (!Own::Identity::HasSyncBot()) {
+		return;
+	}
 	auto text = TextWithTags{ u"/set "_q };
 	if (emoji) {
 		text.text += u"emoji="_q + QString::number(emoji) + ' ';
@@ -5996,7 +5979,7 @@ void SendBadgeCommand(
 			Extera::RefreshBadges();
 		});
 	};
-	const auto username = u"MawGram_bot"_q;
+	const auto username = QString::fromLatin1(Own::Identity::kSyncBot);
 	if (const auto bot = session->data().peerByUsername(username)) {
 		send(bot);
 		return;
@@ -6302,7 +6285,7 @@ void ShowExteraBadgeBox(
 				[=] {
 					box->closeBox();
 					UrlClickHandler::Open(
-						u"https://t.me/MawGram_bot?start=support"_q);
+						Own::Identity::RepositoryUrl());
 				});
 		}
 		buttons->widthValue() | rpl::on_next([=](int width) {

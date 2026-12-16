@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extera/exd_md3.h"
 #include "extera/maw_glass.h"
 #include "extera/maw_litegram.h"
+#include "own/own_identity.h"
 #include "data/data_histories.h"
 #include "dialogs/dialogs_main_list.h"
 #include "history/history.h"
@@ -450,7 +451,7 @@ MainMenu::MainMenu(
 
 	_telegram->setMarkedText(tr::link(
 		AppName.utf16(),
-		u"https://github.com/mawwki/MawGram"_q));
+		Own::Identity::RepositoryUrl()));
 	_telegram->setLinksTrusted();
 	// The canary version is too long for the "Version {version}" form.
 	_version->setMarkedText(

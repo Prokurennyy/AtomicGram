@@ -1,0 +1,19 @@
+name: Core
+
+# Fast checks on every push: the brand is consistent and nothing in the client
+# points to somebody else's servers.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y qt6-base-dev
+      - run: bash tools/own/check.sh

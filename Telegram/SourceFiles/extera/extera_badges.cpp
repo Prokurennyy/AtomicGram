@@ -1,5 +1,6 @@
 #include "extera/extera_badges.h"
 #include "extera/maw_optimization.h"
+#include "own/own_identity.h"
 #include "ui/text/text_custom_emoji.h"
 #include "window/themes/window_theme.h"
 #include "ui/painter.h"
@@ -242,12 +243,13 @@ bool ApplyHashes(const QByteArray &bytes) {
 
 [[nodiscard]] QNetworkRequest FileRequest(const QString &name, bool fresh) {
 	auto request = QNetworkRequest(QUrl(fresh
-		? (u"https://api.github.com/repos/metawka/MawGram/contents/"_q
+		? (Own::Identity::ApiUrl()
+			+ u"/contents/"_q
 			+ name
 			+ u"?ref=main"_q)
-		: (u"https://raw.githubusercontent.com/metawka/MawGram/main/"_q
+		: (Own::Identity::RawUrl()
 			+ name)));
-	request.setRawHeader("User-Agent", "MawGram");
+	request.setRawHeader("User-Agent", "NoirGram");
 	if (fresh) {
 		request.setRawHeader("Accept", "application/vnd.github.raw");
 		request.setRawHeader("Cache-Control", "no-cache");
@@ -305,8 +307,8 @@ void RefreshOwnFromRepo(QNetworkAccessManager *manager, bool fresh) {
 }
 
 void RefreshOwn(QNetworkAccessManager *manager, bool fresh = false) {
-	auto request = QNetworkRequest(QUrl(u"https://github.com/mawwki/MawGram/api/badges/"_q));
-	request.setRawHeader("User-Agent", "MawGram");
+	auto request = QNetworkRequest(QUrl(Own::Identity::RawUrl() + u"badges.json"_q));
+	request.setRawHeader("User-Agent", "NoirGram");
 	request.setAttribute(
 		QNetworkRequest::CacheLoadControlAttribute,
 		QNetworkRequest::AlwaysNetwork);
@@ -473,7 +475,7 @@ void PaintBadgeEmoji(
 }
 
 void StartBadges() {
-	if (gStarted) {
+	if (gStarted || !Own::Identity::kRemoteListsEnabled) {
 		return;
 	}
 	gStarted = true;

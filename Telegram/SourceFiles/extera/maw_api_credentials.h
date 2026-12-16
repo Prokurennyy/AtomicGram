@@ -4,12 +4,9 @@
 
 namespace Maw {
 
-// Telegram's test credentials (17349) are heavily rate-limited by Telegram
-// servers and return API_ID_PUBLISHED_FLOOD on login. When built with those
-// test credentials, fall back to the official Telegram Desktop credentials.
-inline constexpr int EffectiveApiId = (ApiId == 17349) ? 2040 : ApiId;
-inline constexpr const char *EffectiveApiHash = (ApiId == 17349)
-	? "b18441a1ff607e10a989891a5462e627"
-	: ApiHash;
+// Always our own credentials. The parent project replaced the test ones with
+// the credentials of the official app, which the API terms do not allow.
+inline constexpr int EffectiveApiId = ApiId;
+inline constexpr const char *EffectiveApiHash = ApiHash;
 
 } // namespace Maw

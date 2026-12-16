@@ -1,0 +1,210 @@
+name: Windows
+
+# Run by hand: Actions -> Windows -> Run workflow.
+# The first run builds about thirty libraries (Qt, FFmpeg, WebRTC...) and can
+# hit the six hour limit. Everything finished by then is cached: run it again
+# and it continues from that place. Later runs only build the client itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      compile_check:
+        description: 'Only check that the code compiles (no API keys, signing in will not work)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  LIBS_CACHE: windows-x64-libs-v1
+  PYTHON_VERSION: '3.12.10'
+
+defaults:
+  run:
+    shell: cmd
+
+jobs:
+  keys:
+    name: API keys
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        shell: bash
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          COMPILE_CHECK: ${{ inputs.compile_check }}
+        run: |
+          [ "$COMPILE_CHECK" = true ] && exit 0
+          if ! [[ "$API_ID" =~ ^[0-9]+$ && "$API_HASH" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Add TDESKTOP_API_ID and TDESKTOP_API_HASH in Settings - Secrets and variables - Actions. See docs/own/BUILD.md"
+            exit 1
+          fi
+
+  libraries:
+    name: Libraries
+    needs: keys
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Remove-Item "C:\Android", "C:\Miniconda", "C:\ghcup", "C:\cabal", "C:\vcpkg", "C:\selenium", "C:\rtools*", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\hostedtoolcache\windows\Ruby*", "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*" -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
+      # The preparation scripts expect this exact layout and folder name.
+      - name: Layout
+        run: |
+          mkdir %USERPROFILE%\TBuild\Libraries\win64
+          mkdir %USERPROFILE%\TBuild\ThirdParty
+          mklink /d %GITHUB_WORKSPACE%\TBuild %USERPROFILE%\TBuild
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: TBuild\tdesktop
+
+      - name: Restore libraries
+        id: libs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_CACHE }}-done-${{ hashFiles('TBuild/tdesktop/Telegram/build/prepare/prepare.py', 'TBuild/tdesktop/Telegram/build/qt_version.py') }}
+          restore-keys: ${{ env.LIBS_CACHE }}-part-
+
+      - name: Build libraries
+        id: build
+        if: steps.libs.outputs.cache-hit != 'true'
+        timeout-minutes: 300
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=14.44 || exit /b 1
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+          set CLEAR_QT_BUILD_TREE=1
+          set CARGO_INCREMENTAL=0
+          cd TBuild
+          call tdesktop\Telegram\build\prepare\win.bat silent
+
+      - name: Keep what is finished
+        if: always() && steps.libs.outputs.cache-hit != 'true' && steps.build.outcome != 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_CACHE }}-part-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Sources and object files are not needed any more, the cache limit is 10 GB.
+      - name: Drop sources
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          find TBuild/Libraries/win64 '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/tdesktop_rust/out/*' -o -path '*/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
+
+      - name: Save libraries
+        if: steps.build.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ steps.libs.outputs.cache-primary-key }}
+
+  client:
+    name: Client
+    needs: libraries
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Layout
+        run: |
+          mkdir %USERPROFILE%\TBuild\Libraries\win64
+          mkdir %USERPROFILE%\TBuild\ThirdParty
+          mklink /d %GITHUB_WORKSPACE%\TBuild %USERPROFILE%\TBuild
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: TBuild\tdesktop
+
+      - name: Restore libraries
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_CACHE }}-done-${{ hashFiles('TBuild/tdesktop/Telegram/build/prepare/prepare.py', 'TBuild/tdesktop/Telegram/build/qt_version.py') }}
+          fail-on-cache-miss: true
+
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+
+      # Plugins and the WebSocket proxy run on this bundled Python.
+      - name: Bundle Python
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $home312 = Split-Path '${{ steps.python.outputs.python-path }}'
+          $dst = "TBuild\Libraries\win64\python312"
+          New-Item -ItemType Directory -Force "$dst\embed" | Out-Null
+          Copy-Item "$home312\include" "$dst\include" -Recurse -Force
+          Copy-Item "$home312\libs" "$dst\libs" -Recurse -Force
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON_VERSION/python-$env:PYTHON_VERSION-embed-amd64.zip" -OutFile embed.zip
+          Expand-Archive embed.zip "$dst\embed" -Force
+          # The ._pth file would hide site-packages from the interpreter.
+          Remove-Item "$dst\embed\python312._pth"
+          python -m pip install --disable-pip-version-check --only-binary=:all: --target "$dst\embed\Lib\site-packages" `
+            requests==2.32.3 beautifulsoup4==4.12.3 lxml==5.3.0 pillow==11.0.0 PyYAML==6.0.2 packaging==24.2 `
+            cryptography==44.0.0 h2==4.1.0 httpx==0.28.1 certifi==2024.12.14
+          if ($LASTEXITCODE) { exit 1 }
+          & "$dst\embed\python.exe" -c "import ssl, requests, lxml.etree, PIL.Image, yaml, bs4, cryptography, h2, httpx; print('python ok')"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Build
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          COMPILE_CHECK: ${{ inputs.compile_check }}
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=14.44 || exit /b 1
+          set API=-D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH%
+          if "%COMPILE_CHECK%"=="true" set API=-D TDESKTOP_API_TEST=ON
+          cd TBuild\tdesktop\Telegram
+          call configure.bat x64 %API% ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON || exit /b 1
+          cmake --build ..\out --config Release --target Telegram --parallel
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = (Get-Content TBuild\tdesktop\tools\own\brand.json | ConvertFrom-Json).name
+          $out = "TBuild\tdesktop\out\Release"
+          New-Item -ItemType Directory -Force "dist\$name" | Out-Null
+          Copy-Item "$out\$name.exe" "dist\$name\"
+          Copy-Item "$out\python" "dist\$name\python" -Recurse
+          if (Test-Path "$out\modules") { Copy-Item "$out\modules" "dist\$name\modules" -Recurse }
+          Copy-Item TBuild\tdesktop\LICENSE "dist\$name\LICENSE.txt"
+          "APP_NAME=$name" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-portable-x64
+          path: dist
+          retention-days: 14

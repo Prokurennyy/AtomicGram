@@ -1,5 +1,7 @@
 #include "extera/extera_welcome.h"
 
+#include "own/own_identity.h"
+
 #include "base/call_delayed.h"
 #include "core/application.h"
 #include "core/version.h"
@@ -80,21 +82,9 @@ void FillUnofficialInfo(not_null<Ui::VerticalLayout*> container) {
 	AddLinkButton(
 		container,
 		tr::lng_extera_welcome_site(),
-		u"github.com/mawwki/MawGram"_q,
-		u"https://github.com/mawwki/MawGram"_q,
+		Own::Identity::RepositoryLabel(),
+		Own::Identity::RepositoryUrl(),
 		&st::exteraIconWebsite);
-	AddLinkButton(
-		container,
-		tr::lng_extera_welcome_dev(),
-		u"@metawka"_q,
-		u"https://t.me/metawka"_q,
-		&st::exteraIconDeveloper);
-	AddLinkButton(
-		container,
-		tr::lng_extera_welcome_channel(),
-		u"@MawGram"_q,
-		u"https://t.me/MawGram"_q,
-		&st::exteraIconChannel);
 }
 
 void FillPremium(
@@ -265,27 +255,9 @@ void ShowWelcomeBox(not_null<Window::SessionController*> controller) {
 			addText(tr::lng_exd_wizard_welcome_text());
 			AddLinkButton(
 				content,
-				tr::lng_extera_port_developer(),
-				u"@metawka"_q,
-				u"https://t.me/metawka"_q,
-				&st::exteraIconDeveloper);
-			AddLinkButton(
-				content,
-				tr::lng_extera_channel(),
-				u"@MawGram"_q,
-				u"https://t.me/MawGram"_q,
-				&st::exteraIconChannel);
-			AddLinkButton(
-				content,
-				tr::lng_extera_forum(),
-				u"@MawGramChat"_q,
-				u"https://t.me/MawGramChat"_q,
-				&st::exteraIconForum);
-			AddLinkButton(
-				content,
 				tr::lng_extera_website(),
-				u"github.com/mawwki/MawGram"_q,
-				u"https://github.com/mawwki/MawGram"_q,
+				Own::Identity::RepositoryLabel(),
+				Own::Identity::RepositoryUrl(),
 				&st::exteraIconWebsite);
 			box->addButton(tr::lng_exd_wizard_setup(), [=] {
 				crl::on_main(box, [=] {

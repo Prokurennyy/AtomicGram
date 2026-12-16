@@ -791,7 +791,7 @@ void PaintPreview(QPainter &p, QRect rect) {
 	case UsernameMode::Hidden:
 		break;
 	case UsernameMode::Shown:
-		drawText(y, u"@metawka"_q, true);
+		drawText(y, u"@username"_q, true);
 		y += line;
 		break;
 	}
@@ -850,7 +850,7 @@ void PaintPreview(QPainter &p, QRect rect) {
 				Avatar(),
 				QRect(left, channelTop, photo, photo));
 		},
-		u"@MawGram"_q,
+		u"@NoirGram"_q,
 		tr::lng_extera_streamer_preview_channel(tr::now));
 }
 
@@ -1101,7 +1101,7 @@ ChatHide ForPeer(not_null<PeerData*> peer) {
 }
 
 QString Name() {
-	return u"MawGram"_q;
+	return u"NoirGram"_q;
 }
 
 const QImage &Avatar() {

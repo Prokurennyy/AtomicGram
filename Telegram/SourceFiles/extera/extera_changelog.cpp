@@ -1,4 +1,6 @@
 #include "extera/extera_changelog.h"
+
+#include "own/own_identity.h"
 #include "extera/exd_update_box.h"
 
 #include "base/call_delayed.h"
@@ -120,11 +122,15 @@ void Load(Fn<void()> done) {
 		return;
 	}
 	state.loading = true;
+	if (!Own::Identity::kUpdatesEnabled) {
+		Finish(false);
+		return;
+	}
 	auto request = QNetworkRequest(QUrl(
-		u"https://api.github.com/repos/metawka/MawGram/releases?per_page=%1"_q
-			.arg(kMaxReleases)));
+		Own::Identity::ApiUrl()
+			+ u"/releases?per_page=%1"_q.arg(kMaxReleases)));
 	request.setRawHeader("Accept", "application/vnd.github+json");
-	request.setRawHeader("User-Agent", "MawGram");
+	request.setRawHeader("User-Agent", "NoirGram");
 	const auto reply = Extera::SharedNetworkManager()->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
@@ -235,7 +241,7 @@ void Fill(
 			Ui::AddSkip(content);
 		}
 		first = false;
-		auto title = Ui::Text::Bold(u"MawGram "_q + release.version);
+		auto title = Ui::Text::Bold(u"NoirGram "_q + release.version);
 		if (release.date.isValid()) {
 			title.append(QString::fromUtf8("  \xC2\xB7  ")).append(
 				QLocale().toString(release.date, QLocale::LongFormat));
@@ -265,7 +271,7 @@ void Fill(
 		if (text.empty()) {
 			continue;
 		}
-		auto part = Ui::Text::Bold(u"MawGram "_q + release.version);
+		auto part = Ui::Text::Bold(u"NoirGram "_q + release.version);
 		part.append(QChar('\n')).append(text);
 		if (!result.empty()
 			&& result.text.size() + part.text.size() + 2 > kLimit) {

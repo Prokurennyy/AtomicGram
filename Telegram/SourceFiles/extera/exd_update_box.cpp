@@ -1,5 +1,7 @@
 #include "extera/exd_update_box.h"
 
+#include "own/own_identity.h"
+
 #include "apiwrap.h"
 #include "extera/extera_config.h"
 #include "extera/extera_update.h"
@@ -151,7 +153,7 @@ void ShowUpdateBox(
 		texts->add(
 			object_ptr<Ui::FlatLabel>(
 				texts,
-				rpl::single(u"MawGram"_q),
+				rpl::single(u"NoirGram"_q),
 				st::exdSideTitle),
 			style::margins());
 		texts->add(
@@ -353,6 +355,7 @@ void ShowUpdateBox(
 				}
 			}
 
+			if (Own::Identity::HasSyncBot()) {
 			const auto syncCard = body->add(
 				object_ptr<Ui::VerticalLayout>(body),
 				st::exdUpdateCardMargin,
@@ -403,6 +406,7 @@ void ShowUpdateBox(
 					state->render();
 				});
 			});
+			}
 
 			const auto beta = body->add(object_ptr<Ui::SettingsButton>(
 				body,

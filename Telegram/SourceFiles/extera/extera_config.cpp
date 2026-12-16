@@ -1,5 +1,7 @@
 #include "extera/extera_config.h"
 
+#include "own/own_policy.h"
+
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -22,7 +24,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 constexpr auto kResolvedCacheLimit = 512;
 
 [[nodiscard]] const QJsonObject &Defaults() {
-	static const auto result = QJsonObject{
+	static const auto result = Own::Policy::Merge(QJsonObject{
 		{ u"md3_switches_muted"_q, true },
 		{ u"translate_button"_q, true },
 		{ u"translate_chats"_q, false },
@@ -354,7 +356,7 @@ constexpr auto kResolvedCacheLimit = 512;
 		{ u"maw_opt_video_lite"_q, false },
 		{ u"maw_opt_pause_bg"_q, true },
 		{ u"maw_opt_aggressive_gc"_q, false },
-	};
+	});
 	return result;
 }
 
@@ -513,6 +515,9 @@ void Config::setValue(const QString &key, QJsonValue value) {
 }
 
 QJsonValue Config::value(const QString &key) const {
+	if (Own::Policy::IsLocked(key)) {
+		return Own::Policy::Locked().value(key);
+	}
 	if (!_loaded) {
 		const_cast<Config*>(this)->load();
 	}
@@ -539,6 +544,9 @@ QJsonValue Config::value(const QString &key) const {
 }
 
 void Config::set(const QString &key, QJsonValue value) {
+	if (Own::Policy::IsLocked(key)) {
+		return;
+	}
 	load();
 	if (value == Defaults().value(key)) {
 		if (!_values.contains(key)) {

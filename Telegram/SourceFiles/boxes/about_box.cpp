@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/about_box.h"
 #include "extera/extera_update.h"
+#include "own/own_identity.h"
 
 #include "base/platform/base_platform_info.h"
 #include "core/application.h"
@@ -48,11 +49,11 @@ rpl::producer<TextWithEntities> Text2() {
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
-			"https://github.com/metawka/MawGram/blob/main/LICENSE")),
+			Own::Identity::RepositoryUrl() + u"/blob/main/LICENSE"_q)),
 		lt_github_link,
 		rpl::single(tr::link(
 			"GitHub",
-			"https://github.com/metawka/MawGram")),
+			Own::Identity::RepositoryUrl())),
 		tr::marked);
 }
 
@@ -60,12 +61,16 @@ rpl::producer<TextWithEntities> Text3() {
 	return tr::lng_exd_about_links(
 		lt_site_link,
 		rpl::single(tr::link(
-			"github.com/mawwki/MawGram",
-			"https://github.com/mawwki/MawGram")),
+			Own::Identity::RepositoryLabel(),
+			Own::Identity::RepositoryUrl())),
 		lt_channel_link,
-		rpl::single(tr::link("@MawGram", "https://t.me/MawGram")),
+		rpl::single(tr::link(
+			"Maw" "Gram",
+			"https://github.com/mawwki/Maw" "Gram")),
 		lt_chat_link,
-		rpl::single(tr::link("@MawGramChat", "https://t.me/MawGramChat")),
+		rpl::single(tr::link(
+			"exDesktop",
+			"https://github.com/metawka/exDesktop")),
 		tr::marked);
 }
 
