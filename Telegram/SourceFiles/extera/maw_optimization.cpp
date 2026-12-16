@@ -1,6 +1,7 @@
 #include "extera/maw_optimization.h"
 
 #include "base/event_filter.h"
+#include "core/memory_trimmer.h"
 #include "extera/exd_cats_on_composer.h"
 #include "extera/exd_md3.h"
 #include "extera/extera_config.h"
@@ -100,14 +101,7 @@ public:
 		out.activeDecoders = Maw::VideoBg::ActiveVideoSlotCount();
 
 		const auto proc = GetCurrentProcess();
-		PROCESS_MEMORY_COUNTERS_EX pmc{};
-		pmc.cb = sizeof(pmc);
-		if (K32GetProcessMemoryInfo(
-				proc,
-				reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
-				sizeof(pmc))) {
-			out.ramMb = double(pmc.WorkingSetSize) / (1024.0 * 1024.0);
-		}
+		out.ramMb = Core::GetRamLimiterStats().currentMb;
 
 		FILETIME ftCreate{}, ftExit{}, ftKernel{}, ftUser{};
 		FILETIME ftSysIdle{}, ftSysKernel{}, ftSysUser{};
@@ -788,6 +782,282 @@ void BuildSectionContent(
 	) | rpl::on_next([=](const QString &) {
 		profStrip->update();
 	}, profStrip->lifetime());
+
+	// ========================================================================
+	// 2.5. Opera GX-Style Smart RAM Limiter
+	// ========================================================================
+	Ui::AddDivider(content);
+	Ui::AddSkip(content);
+	Ui::AddSubsectionTitle(content, rpl::single(u"Ограничитель ОЗУ (RAM Limiter)"_q));
+
+	const auto ramCard = content->add(
+		object_ptr<Ui::RpWidget>(content),
+		QMargins(14, 2, 14, 6));
+	ramCard->resize(ramCard->width(), 108);
+
+	struct RamCardState {
+		Core::RamLimiterStats stats;
+	};
+	const auto rState = ramCard->lifetime().make_state<RamCardState>();
+	rState->stats = Core::GetRamLimiterStats();
+
+	QObject::connect(dash->timer, &QTimer::timeout, ramCard, [=] {
+		if (!ramCard->isVisible()) {
+			return;
+		}
+		rState->stats = Core::GetRamLimiterStats();
+		ramCard->update();
+	});
+
+	Extera::Config::Instance().changes(
+	) | rpl::on_next([=](const QString &key) {
+		if (key.startsWith(u"maw_ram_"_q)) {
+			rState->stats = Core::GetRamLimiterStats();
+			ramCard->update();
+		}
+	}, ramCard->lifetime());
+
+	ramCard->paintRequest() | rpl::on_next([=](QRect) {
+		QPainter p(ramCard);
+		auto hq = PainterHighQualityEnabler(p);
+		const auto r = QRectF(ramCard->rect());
+		const auto accent = Maw::Glass::AccentColor();
+		const auto dark = Window::Theme::IsNightMode();
+		const auto md3e = Maw::Glass::Md3ExpressiveMode();
+		const auto pal = style::ComputeMd3Palette(accent, dark);
+		const auto &st = rState->stats;
+
+		p.setPen(Qt::NoPen);
+		p.setBrush(md3e ? pal.surfaceContainerHigh : st::windowBgOver->c);
+		p.drawRoundedRect(r, 16., 16.);
+
+		const auto curMb = int(std::round(st.currentMb));
+		const auto limMb = std::max(200, st.limitMb);
+		const auto ratio = std::clamp(st.currentMb / double(limMb), 0.0, 1.5);
+
+		QColor statusCol;
+		QString statusText;
+		if (!st.enabled) {
+			statusCol = st::windowSubTextFg->c;
+			statusText = u"Выключен"_q;
+		} else if (st.zone >= 2) {
+			statusCol = QColor(232, 74, 82);
+			statusText = st.hardMode ? u"Потолок · Hard"_q : u"Активное сжатие"_q;
+		} else if (st.zone == 1) {
+			statusCol = QColor(242, 166, 46);
+			statusText = u"Мягкая очистка"_q;
+		} else {
+			statusCol = QColor(62, 186, 114);
+			statusText = st.hardMode ? u"Норма · Hard"_q : u"Норма"_q;
+		}
+
+		// Top row: RAM usage vs limit + status pill
+		QFont tf = st::semiboldFont;
+		tf.setPixelSize(14);
+		p.setFont(tf);
+		p.setPen(st::windowFg->c);
+		const auto usageText = st.enabled
+			? (QString::number(curMb) + u" МБ / "_q + QString::number(limMb) + u" МБ"_q)
+			: (QString::number(curMb) + u" МБ · без лимита"_q);
+		p.drawText(
+			QRectF(16., 12., r.width() - 150., 22.),
+			Qt::AlignVCenter | Qt::AlignLeft,
+			usageText);
+
+		QFont pf = st::semiboldFont;
+		pf.setPixelSize(11);
+		const auto pillW = std::min(148., double(QFontMetrics(pf).horizontalAdvance(statusText) + 18));
+		const auto pillR = QRectF(r.right() - pillW - 14., 12., pillW, 22.);
+		auto pillBg = statusCol;
+		pillBg.setAlpha(st.enabled ? (dark ? 52 : 34) : (dark ? 28 : 18));
+		p.setBrush(pillBg);
+		p.drawRoundedRect(pillR, 11., 11.);
+		p.setFont(pf);
+		p.setPen(statusCol);
+		p.drawText(pillR, Qt::AlignCenter, statusText);
+
+		// Progress bar with 80% smart-trim marker
+		const auto barR = QRectF(16., 46., r.width() - 32., 10.);
+		p.setBrush(QColor(st::windowFg->c.red(), st::windowFg->c.green(), st::windowFg->c.blue(), dark ? 26 : 18));
+		p.drawRoundedRect(barR, 5., 5.);
+
+		const auto fillFrac = st.enabled
+			? std::clamp(ratio, 0.03, 1.0)
+			: std::clamp(st.currentMb / 1536.0, 0.03, 1.0);
+		const auto fillW = std::max(10., barR.width() * fillFrac);
+		const auto barCol = st.enabled ? statusCol : accent;
+		QLinearGradient grad(barR.left(), barR.top(), barR.left() + fillW, barR.top());
+		grad.setColorAt(0., Maw::Glass::BlendColors(barCol, accent, 0.25));
+		grad.setColorAt(1., barCol);
+		p.setBrush(grad);
+		p.drawRoundedRect(QRectF(barR.left(), barR.top(), fillW, barR.height()), 5., 5.);
+
+		if (st.enabled) {
+			const auto tickX = barR.left() + barR.width() * 0.80;
+			p.setPen(QPen(QColor(255, 255, 255, dark ? 110 : 160), 1.5));
+			p.drawLine(QPointF(tickX, barR.top() + 1.), QPointF(tickX, barR.bottom() - 1.));
+			p.setPen(Qt::NoPen);
+		}
+
+		// Bottom row: mode & session stats
+		QFont sf = st::normalFont;
+		sf.setPixelSize(11);
+		p.setFont(sf);
+		p.setPen(st::windowSubTextFg->c);
+		const auto modeLabel = !st.enabled
+			? u"Включите, чтобы удерживать память в заданном лимите"_q
+			: st.hardMode
+			? u"Режим: Жёсткий (кэш + потолок Windows)"_q
+			: u"Режим: Мягкий (очистка кэшей при 80% / 95%)"_q;
+		const auto rightStat = (st.trimCount > 0)
+			? (u"Очисток: "_q + QString::number(st.trimCount)
+				+ u" · −"_q + QString::number(int(std::round(st.totalFreedMb))) + u" МБ"_q)
+			: QString();
+		const auto rightW = rightStat.isEmpty() ? 0. : double(QFontMetrics(sf).horizontalAdvance(rightStat) + 12);
+		p.drawText(
+			QRectF(16., 68., std::max(40., r.width() - 32. - rightW), 26.),
+			Qt::AlignVCenter | Qt::AlignLeft,
+			QFontMetrics(sf).elidedText(modeLabel, Qt::ElideRight, std::max(40, int(r.width() - 32. - rightW))));
+		if (!rightStat.isEmpty()) {
+			p.drawText(
+				QRectF(r.right() - rightW - 14., 68., rightW, 26.),
+				Qt::AlignVCenter | Qt::AlignRight,
+				rightStat);
+		}
+	}, ramCard->lifetime());
+
+	// Enable toggle
+	{
+		const auto enableBtn = content->add(object_ptr<Ui::SettingsButton>(
+			content,
+			rpl::single(u"Включить ограничитель ОЗУ"_q),
+			st::settingsButtonNoIcon));
+		enableBtn->toggleOn(Extera::Config::Instance().boolChanges(u"maw_ram_limiter_enabled"_q));
+		enableBtn->toggledChanges() | rpl::on_next([=](bool value) {
+			if (Extera::Bool(u"maw_ram_limiter_enabled"_q) == value) {
+				return;
+			}
+			Extera::Config::Instance().setBool(u"maw_ram_limiter_enabled"_q, value);
+			Core::SyncRamLimiterConfig();
+		}, enableBtn->lifetime());
+	}
+
+	// Quick preset chips: 256, 384, 512, 768, 1024, 1536 MB
+	constexpr auto kRamPresets = std::array<int, 6>{ 256, 384, 512, 768, 1024, 1536 };
+	const auto ramPresetsWidget = content->add(
+		object_ptr<Ui::RpWidget>(content),
+		QMargins(14, 4, 14, 4));
+	ramPresetsWidget->resize(ramPresetsWidget->width(), 34);
+	ramPresetsWidget->setCursor(style::cur_pointer);
+
+	ramPresetsWidget->paintRequest() | rpl::on_next([=](QRect) {
+		QPainter p(ramPresetsWidget);
+		auto hq = PainterHighQualityEnabler(p);
+		const auto accent = Maw::Glass::AccentColor();
+		const auto cur = std::clamp(Extera::Int(u"maw_ram_limit_mb"_q), 200, 2048);
+		const auto n = int(kRamPresets.size());
+		const auto cellW = qreal(ramPresetsWidget->width()) / n;
+		for (auto i = 0; i < n; ++i) {
+			const auto active = (std::abs(cur - kRamPresets[i]) <= 8);
+			const auto cell = QRectF(i * cellW + 2., 2., cellW - 4., ramPresetsWidget->height() - 4.);
+			Maw::Glass::PaintGlassPill(p, cell, 10., accent, active ? 1.0 : 0.25, active, true);
+			QFont f = st::normalFont;
+			f.setPixelSize(11);
+			f.setBold(active);
+			p.setFont(f);
+			p.setPen(active ? st::windowFg->c : st::windowSubTextFg->c);
+			const auto label = (kRamPresets[i] >= 1024)
+				? (QString::number(kRamPresets[i] / 1024.0, 'g', 2) + u" ГБ"_q)
+				: (QString::number(kRamPresets[i]) + u" МБ"_q);
+			p.drawText(cell, Qt::AlignCenter, label);
+		}
+	}, ramPresetsWidget->lifetime());
+
+	base::install_event_filter(ramPresetsWidget, [=](not_null<QEvent*> e) {
+		if (e->type() == QEvent::MouseButtonRelease) {
+			const auto me = static_cast<QMouseEvent*>(e.get());
+			const auto n = int(kRamPresets.size());
+			const auto idx = std::clamp(
+				int(me->pos().x() * n / std::max(1, ramPresetsWidget->width())),
+				0,
+				n - 1);
+			Extera::Config::Instance().setInt(u"maw_ram_limit_mb"_q, kRamPresets[idx]);
+			if (!Extera::Bool(u"maw_ram_limiter_enabled"_q)) {
+				Extera::Config::Instance().setBool(u"maw_ram_limiter_enabled"_q, true);
+			}
+			Core::SyncRamLimiterConfig();
+			ramPresetsWidget->update();
+			return base::EventFilterResult::Cancel;
+		}
+		return base::EventFilterResult::Continue;
+	});
+
+	Extera::Config::Instance().changes(
+	) | rpl::on_next([=](const QString &key) {
+		if (key == u"maw_ram_limit_mb"_q || key == u"maw_ram_limiter_enabled"_q) {
+			ramPresetsWidget->update();
+		}
+	}, ramPresetsWidget->lifetime());
+
+	// Continuous RAM limit slider (200 - 2048 MB, step 16 MB)
+	{
+		constexpr auto kMinRam = 200;
+		constexpr auto kMaxRam = 2048;
+		Ui::AddSubsectionTitle(
+			content,
+			Extera::Config::Instance().intChanges(u"maw_ram_limit_mb"_q)
+			| rpl::map([](int v) {
+				const auto clamped = std::clamp(v > 0 ? v : 512, kMinRam, kMaxRam);
+				return u"Лимит памяти: "_q + QString::number(clamped) + u" МБ"_q;
+			}));
+		const auto slider = content->add(
+			object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
+			st::settingsBigScalePadding);
+		slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
+		const auto initVal = std::clamp(
+			Extera::Int(u"maw_ram_limit_mb"_q) > 0 ? Extera::Int(u"maw_ram_limit_mb"_q) : 512,
+			kMinRam,
+			kMaxRam);
+		slider->setValue(float64(initVal - kMinRam) / (kMaxRam - kMinRam));
+
+		Extera::Config::Instance().intChanges(u"maw_ram_limit_mb"_q)
+		| rpl::on_next([=](int v) {
+			const auto clamped = std::clamp(v > 0 ? v : 512, kMinRam, kMaxRam);
+			slider->setValue(float64(clamped - kMinRam) / (kMaxRam - kMinRam));
+		}, slider->lifetime());
+
+		const auto applySlider = [=](float64 progress, bool finished) {
+			const auto raw = kMinRam + int(std::round(progress * (kMaxRam - kMinRam)));
+			const auto snapped = std::clamp(((raw + 8) / 16) * 16, kMinRam, kMaxRam);
+			Extera::Config::Instance().setInt(u"maw_ram_limit_mb"_q, snapped);
+			if (finished) {
+				Core::SyncRamLimiterConfig();
+			}
+		};
+		slider->setChangeProgressCallback([=](float64 p) { applySlider(p, false); });
+		slider->setChangeFinishedCallback([=](float64 p) { applySlider(p, true); });
+	}
+
+	// Hard limit toggle
+	{
+		const auto hardBtn = content->add(object_ptr<Ui::SettingsButton>(
+			content,
+			rpl::single(u"Жёсткий лимит (Hard Limit)"_q),
+			st::settingsButtonNoIcon));
+		hardBtn->toggleOn(Extera::Config::Instance().boolChanges(u"maw_ram_limiter_hard"_q));
+		hardBtn->toggledChanges() | rpl::on_next([=](bool value) {
+			if (Extera::Bool(u"maw_ram_limiter_hard"_q) == value) {
+				return;
+			}
+			Extera::Config::Instance().setBool(u"maw_ram_limiter_hard"_q, value);
+			Core::SyncRamLimiterConfig();
+		}, hardBtn->lifetime());
+	}
+
+	Ui::AddDividerText(
+		content,
+		rpl::single(
+			u"Мягкий режим автоматически чистит оффскрин-кэши при 80% лимита и агрессивно сжимает память при 95%. Жёсткий режим дополнительно выставляет потолок физической RAM в Windows (без крашей, лишние страницы уходят в файл подкачки)."_q));
 
 	// ========================================================================
 	// 3. Live Ranked "Что нагружает больше всего" Analyzer
