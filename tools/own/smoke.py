@@ -27,6 +27,8 @@ def shot(name):
 
 def fail(why):
     shot('fail')
+    print('OURS'); print(adb('logcat', '-d', '-s', 'AtomicGram:V'))
+    print('EVENTS'); print('\n'.join(l for l in adb('logcat', '-d', '-b', 'events').splitlines() if PKG in l)[-5000:])
     print('LOGCAT'); print(adb('logcat', '-d', '-t', '400', '*:W')[-12000:])
     sys.exit(f'FAIL {why}')
 

@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.text.TextUtils;
+import android.util.Log;
 
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
@@ -25,6 +26,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 
 /**
  * Updates from our GitHub releases. Runs only when the app is opened: no timers
@@ -38,6 +40,8 @@ public final class OwnUpdater {
     private static final long CHECK_INTERVAL = 60 * 60 * 1000L;
     private static final int MAX_MANIFEST = 64 * 1024;
     private static final long MAX_APK = 300L * 1024 * 1024;
+
+    private static final String TAG = "AtomicGram";
 
     private static OwnUpdater instance;
 
@@ -56,6 +60,7 @@ public final class OwnUpdater {
     private boolean downloaded;
     private long lastCheck;
 
+    private final ArrayList<Runnable> waiting = new ArrayList<>();
     private boolean checking;
     private boolean lastCheckOk = true;
     private volatile Download download;
@@ -144,10 +149,18 @@ public final class OwnUpdater {
 
     public void check(boolean force, Runnable whenDone) {
         final long sinceCheck = Math.abs(System.currentTimeMillis() - lastCheck);
-        if (checking || isDownloading() || !force && sinceCheck < CHECK_INTERVAL) {
+        if (!checking && (isDownloading() || !force && sinceCheck < CHECK_INTERVAL)) {
             if (whenDone != null) {
                 whenDone.run();
             }
+            return;
+        }
+        if (whenDone != null) {
+            // Android may recreate the screen during the first check. The new one
+            // has to wait for the same answer, the old one cannot show anything.
+            waiting.add(whenDone);
+        }
+        if (checking) {
             return;
         }
         checking = true;
@@ -165,8 +178,11 @@ public final class OwnUpdater {
                 if (result != null) {
                     apply(result);
                 }
-                if (whenDone != null) {
-                    whenDone.run();
+                Log.i(TAG, "update check: " + (result == null ? "failed" : "build " + build + ", here " + OwnIdentity.BUILD));
+                final ArrayList<Runnable> callbacks = new ArrayList<>(waiting);
+                waiting.clear();
+                for (Runnable callback : callbacks) {
+                    callback.run();
                 }
             });
         }, "own-update-check");
@@ -232,6 +248,7 @@ public final class OwnUpdater {
                     partial().delete();
                 }
                 save();
+                Log.i(TAG, "update download: " + (downloaded ? "ok" : "failed"));
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
                 if (downloaded && !ApplicationLoader.mainInterfacePaused && LaunchActivity.instance != null) {
                     // Offers to install it right away.

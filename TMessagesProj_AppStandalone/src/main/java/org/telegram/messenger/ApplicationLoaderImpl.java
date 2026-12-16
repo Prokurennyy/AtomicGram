@@ -146,8 +146,11 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     public boolean showCustomUpdateAppPopup(Context context, BetaUpdate update, int account) {
         try {
-            (new UpdateAppAlertDialog(context, update, account)).show();
+            final UpdateAppAlertDialog dialog = new UpdateAppAlertDialog(context, update, account);
+            dialog.show();
+            android.util.Log.i("AtomicGram", "update offered: " + dialog.isShowing());
         } catch (Exception e) {
+            android.util.Log.e("AtomicGram", "update offer failed", e);
             FileLog.e(e);
         }
         return true;
