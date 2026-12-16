@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_session.h"
 
+#include "own/own_budget.h"
+
 #include "extera/extera_config.h"
 
 #include <QtCore/QFile>
@@ -2344,7 +2346,7 @@ bool Session::exteraIsDeleted(FullMsgId id) const {
 }
 
 namespace {
-constexpr auto kExteraRawLimit = 15000;
+constexpr auto kExteraRawLimit = Own::Budget::kRawMessages;
 constexpr auto kExteraPeerCacheLimit = 8;
 
 template <typename Map>

@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "extera/extera_config.h"
 #include "extera/maw_glass.h"
+#include "own/own_budget.h"
+#include "own/own_eco.h"
 #include "core/memory_trimmer.h"
 #include "window/themes/window_theme.h"
 #include "base/event_filter.h"
@@ -617,11 +619,12 @@ void MainWindow::handleStateChanged(Qt::WindowState state) {
 	stateChangedHook(state);
 	updateControlsGeometry();
 	if (state == Qt::WindowMinimized) {
-		Core::ScheduleMemoryTrim(true, crl::time(3000));
+		Core::ScheduleMemoryTrim(true, crl::time(Own::Budget::kTrimHidden));
 		controller().updateIsActiveBlur();
 	} else {
 		controller().updateIsActiveFocus();
 	}
+	Own::Eco::HiddenChanged();
 	Core::App().updateNonIdle();
 	using WorkMode = Core::Settings::WorkMode;
 	if (state == Qt::WindowMinimized
@@ -652,6 +655,7 @@ void MainWindow::handleVisibleChanged(bool visible) {
 	}
 
 	handleVisibleChangedHook(visible);
+	Own::Eco::HiddenChanged();
 }
 
 void MainWindow::showFromTray() {
@@ -1240,7 +1244,7 @@ bool MainWindow::minimizeToTray() {
 	}
 
 	closeWithoutDestroy();
-	Core::ScheduleMemoryTrim(true, crl::time(1200));
+	Core::ScheduleMemoryTrim(true, crl::time(Own::Budget::kTrimHidden));
 	controller().updateIsActiveBlur();
 	updateGlobalMenu();
 	return true;

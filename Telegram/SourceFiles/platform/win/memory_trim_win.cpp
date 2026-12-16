@@ -13,22 +13,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Platform {
 
-void TrimProcessMemory(bool aggressive) {
+void TrimProcessMemory(bool /*aggressive*/) {
 	// Merge free heap blocks, then compact the default process heap.
 	_heapmin();
 	HeapCompact(GetProcessHeap(), 0);
-	if (aggressive) {
-		// Keep a resident floor inside the acceptance target (100-300 MB)
-		// instead of paging the process out completely. The ceiling leaves
-		// headroom for an active session after restore.
-		constexpr auto kIdleResidentMin = SIZE_T(120) * 1024 * 1024;
-		constexpr auto kIdleResidentMax = SIZE_T(512) * 1024 * 1024;
-		SetProcessWorkingSetSizeEx(
-			GetCurrentProcess(),
-			kIdleResidentMin,
-			kIdleResidentMax,
-			0);
-	}
+	// The parent project also asked for a working set of 120 MB or more here.
+	// That memory is reserved for us, so on a computer with 4 GB others get
+	// less. Own::Eco lowers the memory priority instead.
 }
 
 } // namespace Platform

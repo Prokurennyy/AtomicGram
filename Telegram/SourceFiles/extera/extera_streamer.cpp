@@ -39,6 +39,7 @@
 #include <QtWidgets/QFileDialog>
 
 #include <atomic>
+#include <future>
 #include <mutex>
 #include <thread>
 
@@ -446,12 +447,37 @@ LRESULT CALLBACK LowLevelKeyboard(int code, WPARAM wParam, LPARAM lParam) {
 	return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+[[nodiscard]] std::atomic<DWORD> &HookThread() {
+	static auto result = std::atomic<DWORD>(0);
+	return result;
+}
+
+// The hook sees every key pressed in the system, so it lives only while
+// there is a hotkey or one is being recorded.
+void StopHookIfUnused() {
+	{
+		const auto lock = std::lock_guard(HookMutex());
+		if (ToggleKey().vk || ShotKey().vk || Capturing()) {
+			return;
+		}
+	}
+	const auto id = HookThread().load();
+	if (id && PostThreadMessageW(id, WM_QUIT, 0, 0)) {
+		HookThread() = 0;
+	}
+}
+
 void EnsureHook() {
-	static auto started = false;
-	if (std::exchange(started, true)) {
+	if (HookThread()) {
 		return;
 	}
-	std::thread([] {
+	auto ready = std::make_shared<std::promise<void>>();
+	auto wait = ready->get_future();
+	std::thread([=] {
+		auto message = MSG();
+		PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE); // Make a queue.
+		HookThread() = GetCurrentThreadId();
+		ready->set_value();
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 		const auto hook = SetWindowsHookExW(
 			WH_KEYBOARD_LL,
@@ -459,15 +485,16 @@ void EnsureHook() {
 			GetModuleHandleW(nullptr),
 			0);
 		if (!hook) {
+			HookThread() = 0;
 			return;
 		}
-		auto message = MSG();
 		while (GetMessageW(&message, nullptr, 0, 0) > 0) {
 			TranslateMessage(&message);
 			DispatchMessageW(&message);
 		}
 		UnhookWindowsHookEx(hook);
 	}).detach();
+	wait.wait();
 }
 
 void RegisterOne(LowHotkey &slot, const QString &config) {
@@ -508,6 +535,7 @@ void RegisterHotkeys() {
 #ifdef Q_OS_WIN
 	RegisterOne(ToggleKey(), u"streamer_hotkey"_q);
 	RegisterOne(ShotKey(), u"streamer_hotkey_shot"_q);
+	StopHookIfUnused();
 #endif
 }
 
@@ -1315,10 +1343,12 @@ void ShowHotkeyBox(
 		box->boxClosing() | rpl::on_next([] {
 			Capturing() = false;
 			CaptureCallback() = nullptr;
+			StopHookIfUnused();
 		}, box->lifetime());
 		box->lifetime().add([] {
 			Capturing() = false;
 			CaptureCallback() = nullptr;
+			StopHookIfUnused();
 		});
 #endif
 		qApp->installEventFilter(new KeyFilter(filter, [=](QKeyEvent *e) {

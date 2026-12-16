@@ -38,6 +38,15 @@ const QJsonObject &Defaults() {
 		{ QStringLiteral("maw_accent_color"), QStringLiteral("#8C8C8C") },
 		{ QStringLiteral("maw_opt_static_md3e"), true },
 		{ QStringLiteral("maw_motion_blur"), false },
+		{ QStringLiteral("maw_opt_lite_glass"), true },
+		{ QStringLiteral("maw_opt_video_lite"), true },
+		{ QStringLiteral("maw_anim_splash"), false },
+		{ QStringLiteral("maw_anim_hover"), false },
+		{ QStringLiteral("maw_anim_messages"), false },
+		{ QStringLiteral("maw_anim_intensity"), 1 },
+		// Repainted the message field 12 times a second while it had focus.
+		{ QStringLiteral("maw_typing_anim"), false },
+		{ QStringLiteral("maw_typing_smooth_caret"), false },
 		{ QStringLiteral("maw_onboarding_done"), true },
 		// Less clutter.
 		{ QStringLiteral("maw_lite_hide_wallet"), true },

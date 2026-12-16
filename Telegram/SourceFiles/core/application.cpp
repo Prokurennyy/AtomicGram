@@ -11,7 +11,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum_topic.h"
 #include "ui/emoji_config.h"
 #include "extera/extera_update.h"
+#include "own/own_budget.h"
+#include "own/own_eco.h"
 #include "own/own_identity.h"
+#include "own/own_policy.h"
 #include "extera/extera_changelog.h"
 #include "extera/extera_ws_proxy.h"
 #include "extera/extera_streamer.h"
@@ -331,7 +334,11 @@ Application::Application()
 				)).send();
 			}
 		});
-		ghostTimer->callEach(3000);
+		// Without ghost mode it has nothing to do, but it woke the processor
+		// up every three seconds even in tray.
+		if (!Own::Policy::IsLocked(u"ghost_online"_q)) {
+			ghostTimer->callEach(3000);
+		}
 		const auto ghostSubscribed = std::make_shared<
 			base::flat_set<not_null<Main::Session*>>>();
 		_domain->activeSessionValue(
@@ -753,6 +760,7 @@ void Application::run() {
 	Extera::StartWelcome();
 	Extera::Changelog::Start();
 	Extera::Streamer::Start();
+	Own::Eco::Start();
 
 	Test::Fire(u"launch_finished"_q);
 	Test::Start();
@@ -1382,7 +1390,7 @@ void Application::handleAppActivated() {
 }
 
 void Application::handleAppDeactivated() {
-	Core::ScheduleMemoryTrim(true, crl::time(5000));
+	Core::ScheduleMemoryTrim(false, crl::time(Own::Budget::kTrimUnfocused));
 	enumerateWindows([&](not_null<Window::Controller*> w) {
 		w->updateIsActiveBlur();
 	});

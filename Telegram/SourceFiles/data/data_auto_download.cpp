@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_peer.h"
 #include "data/data_photo.h"
 #include "data/data_document.h"
+#include "own/own_budget.h"
 
 #include <QtCore/QBuffer>
 
@@ -17,8 +18,8 @@ namespace Data {
 namespace AutoDownload {
 namespace {
 
-constexpr auto kDefaultMaxSize = 8 * int64(1024 * 1024);
-constexpr auto kDefaultAutoPlaySize = 50 * int64(1024 * 1024);
+constexpr auto kDefaultMaxSize = int64(Own::Budget::kAutoLoad);
+constexpr auto kDefaultAutoPlaySize = int64(Own::Budget::kAutoPlay);
 constexpr auto kVersion1 = char(1);
 constexpr auto kVersion2 = char(2);
 constexpr auto kVersion = char(3);

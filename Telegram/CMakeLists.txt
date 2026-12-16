@@ -1759,6 +1759,10 @@ PRIVATE
     mtproto/web_proxy/web_proxy_transport.h
     mtproto/web_proxy/web_proxy_webview.cpp
     mtproto/web_proxy/web_proxy_webview.h
+    own/own_eco.cpp
+    own/own_eco.h
+    own/own_eco_platform.h
+    own/own_eco_win.cpp
     overview/overview_checkbox.cpp
     overview/overview_checkbox.h
     overview/overview_layout.cpp

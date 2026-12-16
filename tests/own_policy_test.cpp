@@ -1,4 +1,5 @@
 // Checks the own core without building the client: tools/own/check.sh
+#include "own/own_budget.h"
 #include "own/own_identity.h"
 #include "own/own_policy.h"
 
@@ -45,5 +46,14 @@ int main() {
 	Check(!overlap, "no setting is both a default and locked");
 	Check(Identity::ReleasesUrl().startsWith(Identity::RepositoryUrl()),
 		"releases are in our repository");
+	Check(Budget::FileThreads(2) == 2
+		&& Budget::FileThreads(1) == 2
+		&& Budget::FileThreads(4) == 4
+		&& Budget::FileThreads(16) == Budget::kFileThreads,
+		"file threads do not grow with the processor");
+	const auto defaults = Policy::Defaults();
+	Check(!defaults.value(QStringLiteral("maw_typing_smooth_caret")).toBool(true)
+		&& defaults.value(QStringLiteral("maw_opt_static_md3e")).toBool(),
+		"nothing repaints by itself by default");
 	return Failed ? 1 : 0;
 }

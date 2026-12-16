@@ -1,5 +1,7 @@
 #include "extera/extera_plugins_ui.h"
 
+#include "own/own_budget.h"
+
 #include "base/unixtime.h"
 
 #include "apiwrap.h"
@@ -945,6 +947,9 @@ void SetupLinks(
 
 [[nodiscard]] base::flat_map<QString, QImage> &ExdIconFrames() {
 	static auto result = base::flat_map<QString, QImage>();
+	if (result.size() >= Own::Budget::kPluginIcons) {
+		result.clear(); // They are on disk too.
+	}
 	return result;
 }
 

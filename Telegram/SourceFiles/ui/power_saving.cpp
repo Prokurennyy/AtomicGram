@@ -10,7 +10,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace PowerSaving {
 namespace {
 
-Flags Data/* = {}*/;
+// Off until the user turns them on: moving things that nobody asked for.
+Flags Data = Flags()
+	| kStickersChat
+	| kEmojiReactions
+	| kEmojiChat
+	| kChatBackground
+	| kChatSpoiler
+	| kEmojiStatus
+	| kChatEffects;
 rpl::event_stream<> Events;
 bool AllForced/* = false*/;
 

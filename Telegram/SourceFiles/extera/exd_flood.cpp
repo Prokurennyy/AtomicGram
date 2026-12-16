@@ -1,5 +1,7 @@
 #include "extera/exd_flood.h"
 
+#include "own/own_budget.h"
+
 #include "core/click_handler_types.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
@@ -132,6 +134,9 @@ void Toggle(not_null<HistoryItem*> item) {
 	if (Expanded().contains(id)) {
 		Expanded().remove(id);
 	} else {
+		if (Expanded().size() >= Own::Budget::kExpandedRuns) {
+			Expanded().clear();
+		}
 		Expanded().emplace(id);
 	}
 	Refresh(item->history());

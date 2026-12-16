@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mtproto/mtp_instance.h"
 
+#include "own/own_budget.h"
+
 #include "mtproto/details/mtproto_dcenter.h"
 #include "mtproto/details/mtproto_rsa_public_key.h"
 #include "mtproto/special_config_request.h"
@@ -325,7 +327,8 @@ Instance::Private::Private(
 	Expects(_config != nullptr);
 
 	const auto idealThreadPoolSize = QThread::idealThreadCount();
-	_fileSessionThreads.resize(2 * std::max(idealThreadPoolSize / 2, 1));
+	_fileSessionThreads.resize(
+		Own::Budget::FileThreads(idealThreadPoolSize));
 
 	details::unpaused(
 	) | rpl::on_next([=] {

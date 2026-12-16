@@ -84,6 +84,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/crash_reports.h"
 #include "core/application.h"
 #include "base/options.h"
+#include "base/timer.h"
+#include "own/own_budget.h"
 #include "base/unixtime.h"
 #include "base/qt/qt_common_adapters.h"
 #include "styles/style_dialogs.h"
@@ -97,7 +99,7 @@ constexpr auto kCountUnreadMessagesLimit = 10000;
 // M4 (F24): recently displayed histories are kept warm; older inactive ones
 // are candidates for ClearType::Unload. The displayed refcount makes this
 // safe with several chat windows open at once.
-constexpr auto kRecentHistoriesLimit = 5;
+constexpr auto kRecentHistoriesLimit = Own::Budget::kOpenedChats;
 struct HistoryTrimState {
 	std::vector<History*> recent; // least recently used first
 	base::flat_map<History*, int> displayed;
@@ -227,6 +229,16 @@ void MarkHistoryDisplayed(not_null<History*> history) {
 		}
 	}
 	recent.push_back(history);
+	if (int(recent.size()) > kRecentHistoriesLimit) {
+		// The parent project did this only when the window lost focus, so
+		// a day of clicking through chats kept all of them in memory.
+		static auto timer = base::Timer([] {
+			if (!Core::Quitting()) {
+				TrimInactiveHistoryBlocks(false);
+			}
+		});
+		timer.callOnce(crl::time(Own::Budget::kOpenedChatsDelay));
+	}
 }
 
 void UnmarkHistoryDisplayed(not_null<History*> history) {
