@@ -1001,8 +1001,8 @@ void BuildSectionContent(
 
 	// Continuous RAM limit slider (200 - 2048 MB, step 16 MB)
 	{
-		constexpr auto kMinRam = 200;
-		constexpr auto kMaxRam = 2048;
+		static constexpr auto kMinRam = 200;
+		static constexpr auto kMaxRam = 2048;
 		const auto initVal = std::clamp(
 			Extera::Int(u"maw_ram_limit_mb"_q) > 0 ? Extera::Int(u"maw_ram_limit_mb"_q) : 512,
 			kMinRam,
@@ -1028,7 +1028,7 @@ void BuildSectionContent(
 			slider->setValue(float64(clamped - kMinRam) / (kMaxRam - kMinRam));
 		}, slider->lifetime());
 
-		const auto snapRam = [](float64 progress) {
+		const auto snapRam = [=](float64 progress) {
 			const auto raw = kMinRam + int(std::round(progress * (kMaxRam - kMinRam)));
 			return std::clamp(((raw + 8) / 16) * 16, kMinRam, kMaxRam);
 		};
