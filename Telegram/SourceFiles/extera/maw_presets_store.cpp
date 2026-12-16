@@ -287,7 +287,7 @@ struct PresetEntry {
 	return {
 		{
 			.id = u"maw_glass_default"_q,
-			.name = Tr(u"NoirGram Glass + MD3E (Фирменный)"_q, u"NoirGram Glass + MD3E (Signature)"_q),
+			.name = Tr(u"AtomicGram Glass + MD3E (Фирменный)"_q, u"AtomicGram Glass + MD3E (Signature)"_q),
 			.author = u"MawGram Team"_q,
 			.description = Tr(
 				u"Сбалансированное стекло, динамическая палитра MD3 Expressive, плавные анимации и котики."_q,
@@ -731,7 +731,7 @@ protected:
 		// Author + settings count
 		p.setPen(st::windowActiveTextFg->c);
 		p.setFont(smallFont);
-		const auto meta = (!_entry.author.isEmpty() ? _entry.author : u"NoirGram"_q)
+		const auto meta = (!_entry.author.isEmpty() ? _entry.author : u"AtomicGram"_q)
 			+ QString::fromUtf8(" • ")
 			+ Tr(u"%1 настроек"_q, u"%1 settings"_q).arg(_entry.settings.size());
 		p.drawText(
@@ -1018,7 +1018,7 @@ QStringList DescribeChanges(const QJsonObject &safe) {
 }
 
 QString AllowedKeysSchemaForAi() {
-	return uR"(Allowed NoirGram config keys (JSON object for ```mawconfig):
+	return uR"(Allowed AtomicGram config keys (JSON object for ```mawconfig):
 - Style: maw_glass (bool), md3 (bool), maw_base_md3 (bool), maw_frameless (bool), maw_accent_color ("#RRGGBB")
 - Glass: maw_glass_blur (0..100), maw_glass_opacity (10..95), maw_glass_bubble_opacity (15..100), maw_glass_radius (0..32), maw_glass_border (bool), maw_glass_unified_bg (bool)
 - Video BG: maw_video_bg_enabled (bool), maw_video_bg_dim (0..90), maw_video_bg_blur (0..100), maw_video_bg_speed (25..250), maw_video_bg_fps (15..120), maw_video_bg_zoom (80..200), maw_video_bg_tint (0..80), maw_video_bg_saturation (0..200), maw_video_bg_flip (bool), maw_video_bg_pause_inactive (bool)
@@ -1077,7 +1077,7 @@ void ShowImportFileDialog(not_null<Window::SessionController*> controller) {
 	FileDialog::GetOpenPath(
 		nullptr,
 		Tr(u"Импорт пресета настроек (.mawpreset)"_q, u"Import settings preset (.mawpreset)"_q),
-		u"NoirGram Presets (*.mawpreset *.json);;All Files (*.*)"_q,
+		u"AtomicGram Presets (*.mawpreset *.json);;All Files (*.*)"_q,
 		[=](const FileDialog::OpenResult &result) {
 			if (result.paths.isEmpty()) {
 				return;
@@ -1107,8 +1107,8 @@ void ShowImportFileDialog(not_null<Window::SessionController*> controller) {
 			const auto sanitized = Sanitize(rawSettings);
 			if (sanitized.safe.isEmpty()) {
 				controller->showToast(Tr(
-					u"В файле нет безопасных настроек NoirGram"_q,
-					u"No valid safe NoirGram settings found in file"_q));
+					u"В файле нет безопасных настроек AtomicGram"_q,
+					u"No valid safe AtomicGram settings found in file"_q));
 				return;
 			}
 			auto entry = PresetEntry();
@@ -1140,7 +1140,7 @@ void ShowExportPresetBox(not_null<Window::SessionController*> controller) {
 			box,
 			st::defaultInputField,
 			rpl::single(Tr(u"Название пресета"_q, u"Preset name"_q)),
-			Tr(u"Мой стиль NoirGram"_q, u"My NoirGram Style"_q)));
+			Tr(u"Мой стиль AtomicGram"_q, u"My AtomicGram Style"_q)));
 		const auto authorField = box->addRow(object_ptr<Ui::InputField>(
 			box,
 			st::defaultInputField,
@@ -1158,7 +1158,7 @@ void ShowExportPresetBox(not_null<Window::SessionController*> controller) {
 			rpl::single(Tr(u"Сохранить .mawpreset"_q, u"Save .mawpreset"_q)),
 			[=] {
 				const auto name = nameField->getLastText().trimmed().isEmpty()
-					? u"NoirGram Preset"_q
+					? u"AtomicGram Preset"_q
 					: nameField->getLastText().trimmed().left(64);
 				const auto author = authorField->getLastText().trimmed().left(48);
 				const auto desc = descField->getLastText().trimmed().left(220);
@@ -1175,7 +1175,7 @@ void ShowExportPresetBox(not_null<Window::SessionController*> controller) {
 				FileDialog::GetWritePath(
 					nullptr,
 					Tr(u"Сохранить пресет настроек"_q, u"Save settings preset"_q),
-					u"NoirGram Preset (*.mawpreset)"_q,
+					u"AtomicGram Preset (*.mawpreset)"_q,
 					u"my_settings.mawpreset"_q,
 					[=](const QString &path) {
 						if (path.isEmpty()) {
@@ -1397,7 +1397,7 @@ void ShowStore(not_null<Window::SessionController*> controller) {
 		const auto guard = QPointer<Ui::GenericBox>(box.get());
 		auto req = QNetworkRequest(QUrl(CatalogUrl()));
 		req.setTransferTimeout(10000);
-		req.setRawHeader("User-Agent", "NoirGram/0.6.8");
+		req.setRawHeader("User-Agent", "AtomicGram/0.6.8");
 		const auto reply = Extera::SharedNetworkManager()->get(req);
 		QObject::connect(reply, &QNetworkReply::finished, [=] {
 			reply->deleteLater();

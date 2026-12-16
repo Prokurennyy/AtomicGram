@@ -2958,7 +2958,7 @@ else()
         set(bundle_identifier "com.tdesktop.Telegram")
     endif()
     set(bundle_entitlements "Telegram.entitlements")
-    set(output_name "NoirGram")
+    set(output_name "AtomicGram")
 endif()
 
 if (CMAKE_GENERATOR STREQUAL Xcode)
@@ -3031,7 +3031,7 @@ else()
 endif()
 if (WIN32)
     target_link_libraries(Telegram PRIVATE Dnsapi)
-    # NoirGram: bundle the embedded interpreter and tg-ws-proxy sources so the
+    # AtomicGram: bundle the embedded interpreter and tg-ws-proxy sources so the
     # built-in WebSocket proxy is actually available at runtime.
     add_custom_command(TARGET Telegram POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -3042,7 +3042,7 @@ if (WIN32)
             "$<TARGET_FILE_DIR:Telegram>/python/Lib/site-packages"
     )
 elseif (LINUX)
-    # NoirGram: the bundled Python 3.11 runtime lives next to the binary.
+    # AtomicGram: the bundled Python 3.11 runtime lives next to the binary.
     # Do NOT pass "-Wl,-rpath,$ORIGIN/..." through target_link_options: the
     # build shell expands $ORIGIN to an empty string. BUILD_RPATH is escaped
     # correctly by CMake, and --enable-new-dtags makes it a DT_RUNPATH.
@@ -3057,7 +3057,7 @@ elseif (LINUX)
             "$<TARGET_FILE_DIR:Telegram>/python/tgws"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/Resources/art/logo_256.png"
-            "$<TARGET_FILE_DIR:Telegram>/NoirGram.png"
+            "$<TARGET_FILE_DIR:Telegram>/AtomicGram.png"
     )
 endif()
 

@@ -1024,7 +1024,7 @@ void BuildSectionContent(
 	Ui::AddDivider(content);
 	Ui::AddSkip(content);
 	Ui::AddSubsectionTitle(content, rpl::single(u"Анимации и эффекты"_q));
-	addToggle(u"Анимации интерфейса NoirGram"_q, u"maw_anim_enabled"_q, true);
+	addToggle(u"Анимации интерфейса AtomicGram"_q, u"maw_anim_enabled"_q, true);
 	addToggle(u"Анимации при наведении"_q, u"maw_anim_hover"_q, true);
 	addToggle(u"Анимация появления сообщений"_q, u"maw_anim_messages"_q, true);
 	addToggle(u"Коты на поле ввода"_q, u"cats_enabled"_q, false);

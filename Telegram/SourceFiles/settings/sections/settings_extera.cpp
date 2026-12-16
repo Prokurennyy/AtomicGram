@@ -4796,8 +4796,8 @@ void BuildAiChat(SectionBuilder &builder) {
 					u"Kimi (Moonshot AI)"_q,
 					u"OpenRouter Free (DeepSeek V3)"_q,
 					isRu
-						? u"OpenCode CLI (Агент NoirGram)"_q
-						: u"OpenCode CLI (NoirGram Agent)"_q,
+						? u"OpenCode CLI (Агент AtomicGram)"_q
+						: u"OpenCode CLI (AtomicGram Agent)"_q,
 				};
 			};
 			const auto optionText = [=](int index) {

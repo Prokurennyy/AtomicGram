@@ -57,7 +57,7 @@ struct State {
 
 [[nodiscard]] QString TempFolder() {
 	const auto result = QDir::tempPath()
-		+ u"/NoirGram/"_q
+		+ u"/AtomicGram/"_q
 		+ QUuid::createUuid().toString(QUuid::WithoutBraces);
 	QDir().mkpath(result);
 	return result;

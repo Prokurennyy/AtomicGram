@@ -2465,8 +2465,8 @@ void Application::RegisterUrlScheme() {
 		.arguments = arguments,
 		.protocol = u"tg"_q,
 		.protocolName = u"Telegram Link"_q,
-		.shortAppName = u"noirgram"_q,
-		.longAppName = u"NoirGram"_q,
+		.shortAppName = u"atomicgram"_q,
+		.longAppName = u"AtomicGram"_q,
 		.displayAppName = AppName.utf16(),
 		.displayAppDescription = AppName.utf16(),
 	});
@@ -2476,8 +2476,8 @@ void Application::RegisterUrlScheme() {
 		.arguments = arguments,
 		.protocol = u"tonsite"_q,
 		.protocolName = u"TonSite Link"_q,
-		.shortAppName = u"noirgram"_q,
-		.longAppName = u"NoirGram"_q,
+		.shortAppName = u"atomicgram"_q,
+		.longAppName = u"AtomicGram"_q,
 		.displayAppName = AppName.utf16(),
 		.displayAppDescription = AppName.utf16(),
 	});
@@ -2487,8 +2487,8 @@ void Application::RegisterUrlScheme() {
 		.arguments = arguments,
 		.protocol = u"ton"_q,
 		.protocolName = u"Ton Link"_q,
-		.shortAppName = u"noirgram"_q,
-		.longAppName = u"NoirGram"_q,
+		.shortAppName = u"atomicgram"_q,
+		.longAppName = u"AtomicGram"_q,
 		.displayAppName = AppName.utf16(),
 		.displayAppDescription = AppName.utf16(),
 	});

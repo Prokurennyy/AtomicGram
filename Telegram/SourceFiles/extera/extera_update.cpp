@@ -178,7 +178,7 @@ void ConsumePendingUpdateMarkers() {
 				Extera::Config::Instance().setString(u"maw_installed_tag"_q, tag);
 				Extera::Config::Instance().saveNow();
 			} else if (!tag.isEmpty()) {
-				Fail(u"Установщик не обновил NoirGram до %1. Попробуйте установить обновление ещё раз."_q.arg(tag));
+				Fail(u"Установщик не обновил AtomicGram до %1. Попробуйте установить обновление ещё раз."_q.arg(tag));
 			}
 		}
 		QFile::remove(pendingSetupPath);
@@ -275,7 +275,7 @@ bool LaunchPortableUpdater(
 		"mkdir -p \"$EXTRACT_DIR\"\n"
 		"tar -xzf \"$TAR_PATH\" -C \"$EXTRACT_DIR\"\n"
 		"SRC=\"$EXTRACT_DIR\"\n"
-		"if [ -d \"$EXTRACT_DIR/NoirGram\" ]; then SRC=\"$EXTRACT_DIR/NoirGram\"; fi\n"
+		"if [ -d \"$EXTRACT_DIR/AtomicGram\" ]; then SRC=\"$EXTRACT_DIR/AtomicGram\"; fi\n"
 		"for item in \"$SRC\"/*; do\n"
 		"  base=$(basename \"$item\")\n"
 		"  case \"$base\" in\n"
@@ -373,7 +373,7 @@ bool LaunchPortableUpdater(
 		"try { Wait-Process -Id $AppPid -Timeout 60 -ErrorAction SilentlyContinue } catch {}\r\n"
 		"if (Get-Process -Id $AppPid -ErrorAction SilentlyContinue) {\r\n"
 		"    Write-Log 'Application process did not exit in time; aborting update.'\r\n"
-		"    Write-FailedMarker 'NoirGram did not close in time, files were not touched.'\r\n"
+		"    Write-FailedMarker 'AtomicGram did not close in time, files were not touched.'\r\n"
 		"    exit 1\r\n"
 		"}\r\n"
 		"Start-Sleep -Milliseconds 450\r\n"
@@ -449,7 +449,7 @@ bool LaunchPortableUpdater(
 		"        }\r\n"
 		"        $FilesToCopy += [PSCustomObject]@{ Src = $item.FullName; Dst = $dest; Rel = $rel; Name = $item.Name; Hash = (Get-Sha256 $item.FullName) }\r\n"
 		"        if ($item.Name -ieq $ExeName) { $FoundExe = $dest }\r\n"
-		"        elseif (-not $FoundExe -and ($item.Name -ieq 'NoirGram.exe' -or $item.Name -ieq 'Telegram.exe')) { $FoundExe = $dest }\r\n"
+		"        elseif (-not $FoundExe -and ($item.Name -ieq 'AtomicGram.exe' -or $item.Name -ieq 'Telegram.exe')) { $FoundExe = $dest }\r\n"
 		"    }\r\n"
 		"    if ($FilesToCopy.Count -eq 0 -or -not $FoundExe) {\r\n"
 		"        throw 'Update archive does not contain a valid application executable.'\r\n"
@@ -634,7 +634,7 @@ void Download(bool install) {
 	SetStage(Stage::Downloading);
 
 	const auto folder = QDir::tempPath()
-		+ u"/NoirGram/update/"_q
+		+ u"/AtomicGram/update/"_q
 		+ QUuid::createUuid().toString(QUuid::WithoutBraces);
 	if (!QDir().mkpath(folder)) {
 		Fail(u"Не удалось создать временную папку для обновления."_q);
@@ -655,7 +655,7 @@ void Download(bool install) {
 	auto totalWritten = std::make_shared<qint64>(0);
 
 	auto request = QNetworkRequest(QUrl(state.assetUrl));
-	request.setRawHeader("User-Agent", "NoirGram");
+	request.setRawHeader("User-Agent", "AtomicGram");
 	request.setTransferTimeout(kNetworkTimeoutMs);
 	request.setAttribute(
 		QNetworkRequest::RedirectPolicyAttribute,
@@ -818,7 +818,7 @@ void Apply(const QJsonObject &object, Fn<void(CheckResult)> done) {
 		}
 #ifdef Q_OS_LINUX
 		if (portableUrl.isEmpty()
-			&& name.startsWith(u"NoirGram-linux-x64"_q, Qt::CaseInsensitive)
+			&& name.startsWith(u"AtomicGram-linux-x64"_q, Qt::CaseInsensitive)
 			&& name.endsWith(u".tar.gz"_q, Qt::CaseInsensitive)) {
 			portableName = name;
 			portableUrl = url;
@@ -826,7 +826,7 @@ void Apply(const QJsonObject &object, Fn<void(CheckResult)> done) {
 		}
 #else
 		if (setupUrl.isEmpty()
-			&& name.startsWith(u"NoirGram-setup-x64"_q, Qt::CaseInsensitive)
+			&& name.startsWith(u"AtomicGram-setup-x64"_q, Qt::CaseInsensitive)
 			&& name.endsWith(u".exe"_q, Qt::CaseInsensitive)) {
 			setupName = name;
 			setupUrl = url;
@@ -834,7 +834,7 @@ void Apply(const QJsonObject &object, Fn<void(CheckResult)> done) {
 		} else if (portableUrl.isEmpty()
 			&& name.endsWith(u".zip"_q, Qt::CaseInsensitive)
 			&& (name.contains(u"portable"_q, Qt::CaseInsensitive)
-				|| name.startsWith(u"NoirGram"_q, Qt::CaseInsensitive))) {
+				|| name.startsWith(u"AtomicGram"_q, Qt::CaseInsensitive))) {
 			portableName = name;
 			portableUrl = url;
 			portableDigest = sha;
@@ -910,7 +910,7 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 		? (Own::Identity::ApiUrl() + u"/releases?per_page=10"_q)
 		: (Own::Identity::ApiUrl() + u"/releases/latest"_q)));
 	request.setRawHeader("Accept", "application/vnd.github+json");
-	request.setRawHeader("User-Agent", "NoirGram");
+	request.setRawHeader("User-Agent", "AtomicGram");
 	request.setTransferTimeout(30000);
 	const auto reply = Extera::SharedNetworkManager()->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
@@ -1025,7 +1025,7 @@ QString StageText(Stage stage) {
 	case Stage::Downloading: return u"Загрузка обновления…"_q;
 	case Stage::Verifying: return u"Проверка SHA-256…"_q;
 	case Stage::Preparing: return u"Подготовка к установке…"_q;
-	case Stage::Closing: return u"Закрытие NoirGram для установки…"_q;
+	case Stage::Closing: return u"Закрытие AtomicGram для установки…"_q;
 	case Stage::Failed: return u"Ошибка обновления"_q;
 	}
 	return QString();

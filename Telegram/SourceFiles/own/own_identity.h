@@ -1,4 +1,4 @@
-// NoirGram own core: who we are. Based on MawGram, GPL-3.0.
+// AtomicGram own core: who we are. Based on MawGram, GPL-3.0.
 //
 // Every address the client uses on behalf of the project is built here.
 // Nothing outside of own/ should spell a repository or channel by hand.
@@ -12,7 +12,7 @@ inline constexpr auto kVersion = "0.1.0";
 inline constexpr auto kVersionSuffix = " dev";
 
 // GitHub repository "owner/name".
-inline constexpr auto kRepository = "Prokurennyy/NoirGram";
+inline constexpr auto kRepository = "Prokurennyy/AtomicGram";
 
 // Turn on together with the first published release.
 inline constexpr auto kUpdatesEnabled = false;

@@ -1,4 +1,4 @@
-// NoirGram own core: which inherited settings we change. GPL-3.0.
+// AtomicGram own core: which inherited settings we change. GPL-3.0.
 #include "own/own_policy.h"
 
 namespace Own::Policy {

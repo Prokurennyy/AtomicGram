@@ -611,7 +611,7 @@ MainWidget::MainWidget(
 					elapsedSec * 28.));
 			}
 
-			// NoirGram Logo.
+			// AtomicGram Logo.
 			if (!st->logo.isNull()) {
 				const auto logoSize = style::ConvertScale(96) * (0.78 + 0.22 * enterT)
 					* (0.985 + 0.015 * std::sin(elapsedSec * 3.1));
@@ -620,7 +620,7 @@ MainWidget::MainWidget(
 				p.drawImage(logoRect, st->logo);
 			}
 
-			// Prominent NoirGram title + sweeping glowing progress bar.
+			// Prominent AtomicGram title + sweeping glowing progress bar.
 			const auto titleY = style::ConvertScale(84) + (1. - enterT) * style::ConvertScale(12);
 			p.setOpacity(fadeT * enterT);
 			auto titleFont = st::semiboldFont->f;
@@ -632,7 +632,7 @@ MainWidget::MainWidget(
 			p.drawText(
 				QRectF(-220., titleY, 440., style::ConvertScale(48)),
 				Qt::AlignCenter,
-				u"NoirGram"_q);
+				u"AtomicGram"_q);
 
 			const auto barW = qreal(style::ConvertScale(184));
 			const auto barH = qreal(style::ConvertScale(5));

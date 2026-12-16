@@ -536,8 +536,8 @@ class System(JavaObject):
             "line.separator": "\n",
             "file.separator": os.sep,
             "user.language": language(),
-            "java.vm.name": "NoirGram",
-            "http.agent": "NoirGram",
+            "java.vm.name": "AtomicGram",
+            "http.agent": "AtomicGram",
         }
         return values.get(str(name), default)
 
@@ -1497,7 +1497,7 @@ class _BuildVersion(JavaObject):
     SDK_INT = 34
     RELEASE = "14"
     CODENAME = "REL"
-    INCREMENTAL = "noirgram"
+    INCREMENTAL = "atomicgram"
 
 
 class _BuildCodes(JavaObject):
@@ -1518,14 +1518,14 @@ class Build(JavaObject):
     _java_name = "android.os.Build"
     VERSION = _BuildVersion
     VERSION_CODES = _BuildCodes
-    MODEL = "NoirGram"
-    MANUFACTURER = "NoirGram"
-    BRAND = "NoirGram"
+    MODEL = "AtomicGram"
+    MANUFACTURER = "AtomicGram"
+    BRAND = "AtomicGram"
     DEVICE = "desktop"
-    PRODUCT = "NoirGram"
+    PRODUCT = "AtomicGram"
     HARDWARE = "desktop"
     BOARD = "desktop"
-    FINGERPRINT = "NoirGram/desktop"
+    FINGERPRINT = "AtomicGram/desktop"
     SUPPORTED_ABIS = ["x86_64"]
 
 

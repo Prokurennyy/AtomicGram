@@ -153,7 +153,7 @@ void ShowUpdateBox(
 		texts->add(
 			object_ptr<Ui::FlatLabel>(
 				texts,
-				rpl::single(u"NoirGram"_q),
+				rpl::single(u"AtomicGram"_q),
 				st::exdSideTitle),
 			style::margins());
 		texts->add(

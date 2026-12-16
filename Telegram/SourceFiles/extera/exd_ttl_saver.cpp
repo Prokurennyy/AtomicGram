@@ -28,7 +28,7 @@ struct PendingPhoto {
 [[nodiscard]] QString Folder() {
 	const auto base = QStandardPaths::writableLocation(
 		QStandardPaths::DownloadLocation);
-	const auto result = base + u"/NoirGram/View Once"_q;
+	const auto result = base + u"/AtomicGram/View Once"_q;
 	QDir().mkpath(result);
 	return result;
 }

@@ -1469,7 +1469,7 @@ void Settings::addFromSerialized(
 	_macRoundIconDigest = macRoundIconDigest ? macRoundIconDigest : std::optional<uint64>();
 	_storiesClickTooltipHidden = (storiesClickTooltipHidden == 1);
 	_recentEmojiSkip = std::move(recentEmojiSkip);
-	// NoirGram: always use the branded (colored) logo in the tray.
+	// AtomicGram: always use the branded (colored) logo in the tray.
 	_trayIconMonochrome = false;
 	_ttlVoiceClickTooltipHidden = (ttlVoiceClickTooltipHidden == 1);
 	if (!ivPosition.isEmpty()) {

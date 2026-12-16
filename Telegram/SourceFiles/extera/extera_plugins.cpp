@@ -209,11 +209,11 @@ private:
 	if (QFile::exists(appData + u"extera/extera_host.py"_q)) {
 		return appData;
 	}
-	const auto localShare = QDir::homePath() + u"/.local/share/NoirGram/python/"_q;
+	const auto localShare = QDir::homePath() + u"/.local/share/AtomicGram/python/"_q;
 	if (QFile::exists(localShare + u"extera/extera_host.py"_q)) {
 		return localShare;
 	}
-	const auto systemShare = u"/usr/share/NoirGram/python/"_q;
+	const auto systemShare = u"/usr/share/AtomicGram/python/"_q;
 	if (QFile::exists(systemShare + u"extera/extera_host.py"_q)) {
 		return systemShare;
 	}
@@ -962,7 +962,7 @@ PyObject *NativeSbxPush(PyObject *self, PyObject *args) {
 	}
 	const auto value = QString::fromUtf8(owner);
 	if (value.isEmpty()) {
-		PyErr_SetString(SandboxPermissionError, "NoirGram sandbox: invalid owner");
+		PyErr_SetString(SandboxPermissionError, "AtomicGram sandbox: invalid owner");
 		return nullptr;
 	}
 	const auto token = SandboxToken();
@@ -1023,7 +1023,7 @@ PyObject *NativeSbxThreadEntry(PyObject *self, PyObject *args) {
 
 PyObject *SandboxGuardedCall(const char *event, PyObject *real, PyObject *args) {
 	if (!real) {
-		PyErr_SetString(SandboxPermissionError, "NoirGram sandbox: not available");
+		PyErr_SetString(SandboxPermissionError, "AtomicGram sandbox: not available");
 		return nullptr;
 	}
 	if (SandboxDepth == 0) {
@@ -3288,12 +3288,12 @@ namespace {
 }
 
 [[nodiscard]] QImage BuildAvatarFromSpec(const QString &spec) {
-	if (spec.startsWith(u"noirgram_hue:"_q)) {
+	if (spec.startsWith(u"atomicgram_hue:"_q)) {
 		const auto parts = spec.mid(12).split(':');
 		const auto hue = parts.isEmpty() ? 0.f : parts[0].toFloat();
 		const auto sat = (parts.size() > 1) ? parts[1].toFloat() : 0.72f;
 		return RenderTintedMawgramAvatar(hue, sat);
-	} else if (spec.startsWith(u"noirgram_color:"_q)) {
+	} else if (spec.startsWith(u"atomicgram_color:"_q)) {
 		const auto color = QColor(spec.mid(14).trimmed());
 		if (color.isValid()) {
 			const auto hue = std::max(0.f, float(color.hslHueF()) * 360.f);

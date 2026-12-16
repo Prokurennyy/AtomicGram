@@ -850,7 +850,7 @@ void PaintPreview(QPainter &p, QRect rect) {
 				Avatar(),
 				QRect(left, channelTop, photo, photo));
 		},
-		u"@NoirGram"_q,
+		u"@AtomicGram"_q,
 		tr::lng_extera_streamer_preview_channel(tr::now));
 }
 
@@ -1101,7 +1101,7 @@ ChatHide ForPeer(not_null<PeerData*> peer) {
 }
 
 QString Name() {
-	return u"NoirGram"_q;
+	return u"AtomicGram"_q;
 }
 
 const QImage &Avatar() {

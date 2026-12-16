@@ -1,8 +1,8 @@
-#define MyAppShortName "NoirGram"
-#define MyAppName "NoirGram"
-#define MyAppPublisher "NoirGram"
-#define MyAppURL "https://github.com/Prokurennyy/NoirGram"
-#define MyAppExeName "NoirGram.exe"
+#define MyAppShortName "AtomicGram"
+#define MyAppName "AtomicGram"
+#define MyAppPublisher "AtomicGram"
+#define MyAppURL "https://github.com/Prokurennyy/AtomicGram"
+#define MyAppExeName "AtomicGram.exe"
 #define MyAppId "BA16208B-AEDE-5781-9E71-5ED337941E5D"
 #define CurrentYear GetDateTimeString('yyyy','','')
 

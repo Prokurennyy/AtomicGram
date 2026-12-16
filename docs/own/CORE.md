@@ -44,7 +44,7 @@ bash tools/own/check.sh
 
 1. Поднять `kVersion`, убрать `kVersionSuffix`.
 2. Включить `kUpdatesEnabled`.
-3. Приложить к релизу `NoirGram-portable-x64.zip`.
+3. Приложить к релизу `AtomicGram-portable-x64.zip`.
 
 ## Дальше
 

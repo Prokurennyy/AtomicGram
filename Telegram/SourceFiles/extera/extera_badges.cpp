@@ -249,7 +249,7 @@ bool ApplyHashes(const QByteArray &bytes) {
 			+ u"?ref=main"_q)
 		: (Own::Identity::RawUrl()
 			+ name)));
-	request.setRawHeader("User-Agent", "NoirGram");
+	request.setRawHeader("User-Agent", "AtomicGram");
 	if (fresh) {
 		request.setRawHeader("Accept", "application/vnd.github.raw");
 		request.setRawHeader("Cache-Control", "no-cache");
@@ -308,7 +308,7 @@ void RefreshOwnFromRepo(QNetworkAccessManager *manager, bool fresh) {
 
 void RefreshOwn(QNetworkAccessManager *manager, bool fresh = false) {
 	auto request = QNetworkRequest(QUrl(Own::Identity::RawUrl() + u"badges.json"_q));
-	request.setRawHeader("User-Agent", "NoirGram");
+	request.setRawHeader("User-Agent", "AtomicGram");
 	request.setAttribute(
 		QNetworkRequest::CacheLoadControlAttribute,
 		QNetworkRequest::AlwaysNetwork);

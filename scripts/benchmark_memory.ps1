@@ -3,7 +3,7 @@ param(
     [ValidateSet("RealSession", "Isolated")]
     [string]$Mode = "RealSession",
 
-    [string]$ExePath = "c:\Users\mawwki\Desktop\NoirGram\out\Release\NoirGram.exe",
+    [string]$ExePath = "c:\Users\mawwki\Desktop\AtomicGram\out\Release\AtomicGram.exe",
 
     [int]$SampleIntervalMs = 1000,
     [int]$StartupSeconds = 20,
@@ -265,7 +265,7 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Content, $utf8NoBom)
 }
 
-function Start-NoirGramProcess {
+function Start-AtomicGramProcess {
     param(
         [string]$Exe,
         [string[]]$ArgList,
@@ -284,14 +284,14 @@ function Start-NoirGramProcess {
     }
 }
 
-function Invoke-NoirGramCommand {
+function Invoke-AtomicGramCommand {
     param(
         [string]$Exe,
         [string[]]$ArgList,
         [string]$WorkingDir,
         [int]$TimeoutMs = 15000
     )
-    $launched = Start-NoirGramProcess -Exe $Exe -ArgList $ArgList -WorkingDir $WorkingDir
+    $launched = Start-AtomicGramProcess -Exe $Exe -ArgList $ArgList -WorkingDir $WorkingDir
     try {
         $exitCode = -1
         $done = [MawWin32]::WaitForProcessExit($launched.Handle, $TimeoutMs, [ref]$exitCode)
@@ -402,7 +402,7 @@ function Find-BestQtWindow {
 function Get-PrivateWorkingSetMb {
     param([int]$TargetPid)
     try {
-        $counterResult = Get-Counter -Counter '\Process(NoirGram*)\ID Process', '\Process(NoirGram*)\Working Set - Private' -ErrorAction Stop
+        $counterResult = Get-Counter -Counter '\Process(AtomicGram*)\ID Process', '\Process(AtomicGram*)\Working Set - Private' -ErrorAction Stop
         $samples = $counterResult.CounterSamples
         $idMatch = $samples | Where-Object {
             $_.Path -like '*\id process' -and [int]$_.CookedValue -eq $TargetPid
@@ -431,7 +431,7 @@ function Take-Sample {
     )
     $Process.Refresh()
     if ($Process.HasExited) {
-        throw "NoirGram.exe (PID $($Process.Id)) exited unexpectedly during phase '$Phase' with exit code $($Process.ExitCode)."
+        throw "AtomicGram.exe (PID $($Process.Id)) exited unexpectedly during phase '$Phase' with exit code $($Process.ExitCode)."
     }
 
     $hwnd = $HwndRef.Value
@@ -528,34 +528,34 @@ $exeItem = Get-Item -LiteralPath $ExePath
 $appDir = Split-Path -Parent $exeItem.FullName
 $exeVersion = $exeItem.VersionInfo.FileVersion
 
-Write-Host "=== NoirGram Memory Benchmark ===" -ForegroundColor Cyan
+Write-Host "=== AtomicGram Memory Benchmark ===" -ForegroundColor Cyan
 Write-Host "Mode         : $Mode"
 Write-Host "ExePath      : $($exeItem.FullName) (v$exeVersion, $([Math]::Round($exeItem.Length / 1MB, 2)) MB)"
 Write-Host "SampleIntMs  : $SampleIntervalMs"
 
-$existingProcs = @(Get-Process -Name "NoirGram" -ErrorAction SilentlyContinue)
+$existingProcs = @(Get-Process -Name "AtomicGram" -ErrorAction SilentlyContinue)
 if ($Mode -eq "RealSession" -and $existingProcs.Count -gt 0) {
     $pidsStr = ($existingProcs | Select-Object -ExpandProperty Id) -join ", "
     if (-not $StopExisting) {
-        throw "NoirGram.exe is already running (PID(s): $pidsStr). Re-run with -StopExisting to cleanly close it via -quit, or use -Mode Isolated."
+        throw "AtomicGram.exe is already running (PID(s): $pidsStr). Re-run with -StopExisting to cleanly close it via -quit, or use -Mode Isolated."
     }
-    Write-Host "Pre-flight: Stopping existing NoirGram.exe (PID(s): $pidsStr) cleanly via -quit..." -ForegroundColor Yellow
-    $null = Invoke-NoirGramCommand -Exe $exeItem.FullName -ArgList @("-quit") -WorkingDir $appDir -TimeoutMs 15000
+    Write-Host "Pre-flight: Stopping existing AtomicGram.exe (PID(s): $pidsStr) cleanly via -quit..." -ForegroundColor Yellow
+    $null = Invoke-AtomicGramCommand -Exe $exeItem.FullName -ArgList @("-quit") -WorkingDir $appDir -TimeoutMs 15000
     $stopWatch = [System.Diagnostics.Stopwatch]::StartNew()
     while ($stopWatch.ElapsedMilliseconds -lt 30000) {
-        $stillRunning = @(Get-Process -Name "NoirGram" -ErrorAction SilentlyContinue)
+        $stillRunning = @(Get-Process -Name "AtomicGram" -ErrorAction SilentlyContinue)
         if ($stillRunning.Count -eq 0) {
             break
         }
         Start-Sleep -Milliseconds 250
     }
-    $remainingProcs = @(Get-Process -Name "NoirGram" -ErrorAction SilentlyContinue)
+    $remainingProcs = @(Get-Process -Name "AtomicGram" -ErrorAction SilentlyContinue)
     if ($remainingProcs.Count -gt 0) {
         $remPids = ($remainingProcs | Select-Object -ExpandProperty Id) -join ", "
-        throw "Existing NoirGram.exe (PID(s): $remPids) did not exit within 30s after -quit. Aborting safely without Stop-Process -Force."
+        throw "Existing AtomicGram.exe (PID(s): $remPids) did not exit within 30s after -quit. Aborting safely without Stop-Process -Force."
     }
     Start-Sleep -Milliseconds 1000
-    Write-Host "Pre-flight: Existing NoirGram.exe exited cleanly." -ForegroundColor Green
+    Write-Host "Pre-flight: Existing AtomicGram.exe exited cleanly." -ForegroundColor Green
 }
 
 $preSnapshot = Get-EnvironmentSnapshot -AppDir $appDir
@@ -589,7 +589,7 @@ $benchmarkError = $null
 
 try {
     Write-Host "Launching: $($exeItem.FullName) $($launchArgs -join ' ')" -ForegroundColor Cyan
-    $launchedProc = Start-NoirGramProcess -Exe $exeItem.FullName -ArgList $launchArgs -WorkingDir $appDir
+    $launchedProc = Start-AtomicGramProcess -Exe $exeItem.FullName -ArgList $launchArgs -WorkingDir $appDir
     $proc = $launchedProc.Process
     $procHandle = $launchedProc.Handle
     $launchUtc = (Get-Date).ToUniversalTime()
@@ -607,7 +607,7 @@ try {
         }
         if ($waitTimer.ElapsedMilliseconds -ge 8000 -and -not $cmdShowSent) {
             $cmdShowSent = $true
-            $null = Invoke-NoirGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-noupdate")) -WorkingDir $appDir -TimeoutMs 10000
+            $null = Invoke-AtomicGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-noupdate")) -WorkingDir $appDir -TimeoutMs 10000
         }
         Start-Sleep -Milliseconds ([Math]::Min($SampleIntervalMs, 500))
     }
@@ -653,7 +653,7 @@ try {
 
     # Phase 5: Restore
     Write-Host "Phase 5/6: Restore (${RestoreSeconds}s)..." -ForegroundColor Cyan
-    $null = Invoke-NoirGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-noupdate")) -WorkingDir $appDir -TimeoutMs 10000
+    $null = Invoke-AtomicGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-noupdate")) -WorkingDir $appDir -TimeoutMs 10000
     Start-Sleep -Milliseconds 1000
     $restoredWnd = Find-BestQtWindow -TargetPid $proc.Id -PreferVisible
     if ($null -ne $restoredWnd) {
@@ -670,19 +670,19 @@ try {
     # Phase 6: CleanExit
     Write-Host "Phase 6/6: CleanExit (-quit, waiting up to 30s)..." -ForegroundColor Cyan
     $quitWatch = [System.Diagnostics.Stopwatch]::StartNew()
-    $null = Invoke-NoirGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-quit")) -WorkingDir $appDir -TimeoutMs 15000
+    $null = Invoke-AtomicGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-quit")) -WorkingDir $appDir -TimeoutMs 15000
     $exitCodeVal = -1
     $exited = [MawWin32]::WaitForProcessExit($procHandle, 30000, [ref]$exitCodeVal)
     $quitWatch.Stop()
     $cleanExitElapsedMs = [int]$quitWatch.ElapsedMilliseconds
 
     if (-not $exited) {
-        throw "NoirGram.exe (PID $($proc.Id)) did not exit within 30s after -quit."
+        throw "AtomicGram.exe (PID $($proc.Id)) did not exit within 30s after -quit."
     }
     $cleanExitCode = $exitCodeVal
     Write-Host "  CleanExit completed in ${cleanExitElapsedMs}ms with ExitCode=$cleanExitCode"
     if ($cleanExitCode -ne 0) {
-        throw "NoirGram.exe exited with non-zero ExitCode=$cleanExitCode"
+        throw "AtomicGram.exe exited with non-zero ExitCode=$cleanExitCode"
     }
 } catch {
     $benchmarkError = $_.Exception.Message
@@ -691,7 +691,7 @@ try {
     if ($null -ne $proc -and -not $proc.HasExited) {
         Write-Warning "Process PID $($proc.Id) is still running after error; attempting graceful -quit..."
         try {
-            $null = Invoke-NoirGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-quit")) -WorkingDir $appDir -TimeoutMs 15000
+            $null = Invoke-AtomicGramCommand -Exe $exeItem.FullName -ArgList @($workdirArgs + @("-quit")) -WorkingDir $appDir -TimeoutMs 15000
             $cleanupExit = -1
             $graceful = [MawWin32]::WaitForProcessExit($procHandle, 30000, [ref]$cleanupExit)
             if (-not $graceful) {
