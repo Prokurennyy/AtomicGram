@@ -13,4 +13,4 @@
 @keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(12deg)}}
 @keyframes wght{from{font-variation-settings:'ROND' 100,'wght' 400}to{font-variation-settings:'ROND' 100,'wght' 760}}
 @keyframes wave{from{transform:translateX(0)}to{transform:translateX(-48px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="-40" width="174.2" height="88" rx="32" fill="#fff1ed"/></svg>
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="-40" width="174.2" height="88" rx="32" fill="#f8f9fa"/></svg>
