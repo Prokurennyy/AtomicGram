@@ -84,6 +84,10 @@ jobs:
         id: build
         if: steps.libs.outputs.cache-hit != 'true'
         timeout-minutes: 300
+        env:
+          # Anonymous requests to the GitHub API run into the rate limit.
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
           call "%VS%\VC\Auxiliary\Build\vcvars64.bat" -vcvars_ver=14.44 || exit /b 1
