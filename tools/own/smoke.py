@@ -105,10 +105,10 @@ for _ in range(60):
 else:
     fail('the update was not installed')
 print('updated:', before, '->', updated())
-adb('shell', 'am', 'force-stop', PKG)
 adb('logcat', '-c')
-adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-time.sleep(20)
+if not tap('Open', wait=60):
+    fail('the installer did not finish')
+time.sleep(30)
 alive()
 shot('after')
 print('OK the app starts and updates itself')
