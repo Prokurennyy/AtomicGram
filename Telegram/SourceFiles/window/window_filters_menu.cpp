@@ -677,6 +677,7 @@ void FiltersMenu::setup() {
 			-1,
 			{ TextWithEntities{ tr::lng_filters_setup(tr::now) } },
 			Ui::FilterIcon::Edit);
+		_setup->setVisible(Maw::SideRail::ShowEditButton());
 		if (_favorite) {
 			_favorite = nullptr;
 			updateFavorite();
@@ -917,6 +918,9 @@ void FiltersMenu::refresh() {
 	}
 	_reorder->start();
 
+	if (_setup) {
+		_setup->setVisible(Maw::SideRail::ShowEditButton());
+	}
 	_container->resizeToWidth(_outer.width());
 
 	// After the filters are refreshed, the scroll is reset,
@@ -937,6 +941,7 @@ void FiltersMenu::setupList() {
 		-1,
 		{ TextWithEntities{ tr::lng_filters_setup(tr::now) } },
 		Ui::FilterIcon::Edit);
+	_setup->setVisible(Maw::SideRail::ShowEditButton());
 	_reorder = std::make_unique<Ui::VerticalLayoutReorder>(_list, &_scroll);
 
 	_reorder->updates(
