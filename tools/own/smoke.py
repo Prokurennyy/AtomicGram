@@ -51,6 +51,9 @@ def tap(*texts, wait=60):
     end = time.time() + wait
     while time.time() < end:
         at = find(*texts)
+        if not at and find('Wait'):
+            adb('shell', 'input', 'tap', *map(str, find('Wait') or (0, 0)))
+            continue
         if at:
             adb('shell', 'input', 'tap', *map(str, at))
             print('tapped', texts[0], flush=True)
@@ -75,6 +78,8 @@ server = http.server.ThreadingHTTPServer(('0.0.0.0', 8000), functools.partial(ht
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
 print(adb('install', '-r', str(APK)))
+# The launcher of a slow emulator often hangs and covers the screen.
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 before = updated()
 adb('logcat', '-c')

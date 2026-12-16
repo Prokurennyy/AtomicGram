@@ -32,6 +32,7 @@ check('AccountsByType("org.telegram' not in ''.join(java.values()), 'own account
 names = [(p.parent.name, k, v) for p in M.glob('res/values*/strings.xml')
          for k, v in re.findall(r'<string name="(AppName|AppNameBeta|Page1Title|TelegramVersion|AppUpdate|AppUpdateBeta)">([^<]*)', p.read_text())]
 check(names and all('AtomicGram' in v for *_, v in names), f'our name in {len({n[0] for n in names})} languages')
+check(all('made by tools/own/wordmark.py' in read(M / f'res/drawable/{n}.xml') for n in ('telegram_logo', 'telegram_logo_2')), 'our name in the headers')
 check('withoutOwnStrings' in read(M / 'java/org/telegram/utils/localization/Localization.java'), 'cloud translations cannot rename the app')
 check('SEND_SMS' not in manifests, 'the app cannot send SMS')
 check(not re.search(r'(Vintage|Aqua|Premium|Turbo|Nox)Icon', manifests), 'no launcher icons with the Telegram logo')
