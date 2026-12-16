@@ -25,7 +25,7 @@
 python3 tools/own/rebrand.py --name NewName
 ```
 
-Репозиторий меняется отдельно, в `own_identity.h`.
+Если имя репозитория не совпадает с названием, его надо поправить в `own_identity.h`.
 
 ## Забрать обновления MawGram
 
