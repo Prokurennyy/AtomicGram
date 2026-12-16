@@ -162,6 +162,9 @@ android {
 
         multiDexEnabled true
 
+        buildConfigField "String", "OWN_VERSION", "\"" + OWN_VERSION + "\""
+        buildConfigField "int", "OWN_BUILD", OWN_BUILD
+        buildConfigField "String", "OWN_UPDATE_URL", "\"" + OWN_UPDATE_URL + "\""
         buildConfigField "int", "OWN_API_ID", ownApiId()
         buildConfigField "String", "OWN_API_HASH", "\"" + ownApiHash() + "\""
 

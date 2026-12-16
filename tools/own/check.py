@@ -30,13 +30,14 @@ check('accountType="org.telegram' not in xml and f'accountType="{package}"' in x
 check('vnd.org.telegram' not in xml + manifests + ''.join(java.values()), 'own rows in system contacts')
 check('AccountsByType("org.telegram' not in ''.join(java.values()), 'own account type in the code')
 names = [(p.parent.name, k, v) for p in M.glob('res/values*/strings.xml')
-         for k, v in re.findall(r'<string name="(AppName|AppNameBeta|Page1Title|TelegramVersion)">([^<]*)', p.read_text())]
-check(names and all(v.startswith('AtomicGram') for *_, v in names), f'our name in {len({n[0] for n in names})} languages')
+         for k, v in re.findall(r'<string name="(AppName|AppNameBeta|Page1Title|TelegramVersion|AppUpdate|AppUpdateBeta)">([^<]*)', p.read_text())]
+check(names and all('AtomicGram' in v for *_, v in names), f'our name in {len({n[0] for n in names})} languages')
 check('withoutOwnStrings' in read(M / 'java/org/telegram/utils/localization/Localization.java'), 'cloud translations cannot rename the app')
 check('SEND_SMS' not in manifests, 'the app cannot send SMS')
 check(not re.search(r'(Vintage|Aqua|Premium|Turbo|Nox)Icon', manifests), 'no launcher icons with the Telegram logo')
-check('TL_help_getAppUpdate' in read(M / 'java/org/telegram/ui/LaunchActivity.java')
-      and 'if (!BuildVars.CHECK_UPDATES) {' in read(M / 'java/org/telegram/ui/LaunchActivity.java'), 'Telegram APK is never offered as an update')
+loader = read(SA / 'src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java')
+check(re.search(r'boolean isCustomUpdate\(\) \{\s+return true;', loader) and 'TL_help_appUpdate' not in loader, 'Telegram APK is never offered as an update')
+check('OWN_UPDATE_URL=https://github.com/Prokurennyy/AtomicGram/releases/download/android-channel/update.json\n' in read('gradle.properties'), 'updates come from our releases')
 conflicts = [str(p.relative_to(R)) for p, t in java.items() if '\n<<<<<<< ' in t]
 check(not conflicts, 'no merge conflicts left')
 sys.exit(1 if failed else 0)

@@ -6749,7 +6749,7 @@ public class AndroidUtilities {
                     }
                     break;
             }
-            return formatString("TelegramVersion", R.string.TelegramVersion, String.format(Locale.US, "v%s (%d) %s", pInfo.versionName, code, abi));
+            return formatString("TelegramVersion", R.string.TelegramVersion, String.format(Locale.US, "%s (%d) Telegram %s (%d), %s", app.atomicgram.core.OwnIdentity.VERSION, app.atomicgram.core.OwnIdentity.BUILD, pInfo.versionName, code, abi));
         } catch (Exception e) {
             FileLog.e(e);
         }

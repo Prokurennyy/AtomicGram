@@ -2,6 +2,8 @@
 <resources>
     <string name="AppName">AtomicGram</string>
     <string name="AppNameBeta">AtomicGram Beta</string>
+    <string name="AppUpdate">Обновление AtomicGram</string>
+    <string name="AppUpdateBeta">Обновление AtomicGram</string>
     <string name="LanguageName">Русский</string>
     <string name="English">Английский</string>
     <string name="LanguageNameInEnglish">Russian</string>

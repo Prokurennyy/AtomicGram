@@ -1,12 +1,17 @@
 package app.atomicgram.core;
 
+import org.telegram.messenger.BuildConfig;
+
 import java.util.HashMap;
 
 /** Who we are. The only place with our name, addresses and switches of our services. */
 public final class OwnIdentity {
 
     public static final String NAME = "AtomicGram";
-    public static final String VERSION = "0.1.0 dev";
+
+    /** Both are set in gradle.properties. Only BUILD decides what is newer. */
+    public static final String VERSION = BuildConfig.OWN_VERSION;
+    public static final int BUILD = BuildConfig.OWN_BUILD;
 
     /** Same value as APP_PACKAGE in gradle.properties, see tools/own/check.py. */
     public static final String PACKAGE = "io.github.prokurennyy.atomicgram";
@@ -16,8 +21,8 @@ public final class OwnIdentity {
 
     public static final String RELEASES_URL = "https://github.com/Prokurennyy/AtomicGram/releases";
 
-    /** Telegram would offer its own APK here, not ours. */
-    public static final boolean UPDATES_ENABLED = false;
+    /** Only from our releases. Telegram would offer its own APK, not ours. */
+    public static final boolean UPDATES_ENABLED = true;
 
     /**
      * Push needs our own Firebase project. Until then the app keeps a quiet
@@ -25,7 +30,7 @@ public final class OwnIdentity {
      */
     public static final boolean PUSH_ENABLED = false;
 
-    private static final String[] OWN_STRINGS = {"AppName", "AppNameBeta", "Page1Title", "TelegramVersion"};
+    private static final String[] OWN_STRINGS = {"AppName", "AppNameBeta", "Page1Title", "TelegramVersion", "AppUpdate", "AppUpdateBeta"};
 
     private OwnIdentity() {}
 

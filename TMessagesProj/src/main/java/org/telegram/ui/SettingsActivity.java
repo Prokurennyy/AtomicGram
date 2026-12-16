@@ -464,10 +464,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         versionView.setOnClickListener(v -> {
             versionViewPressCount++;
             if (versionViewPressCount < 2 && !BuildVars.DEBUG_PRIVATE_VERSION) {
-                try {
-                    Toast.makeText(getParentActivity(), getString(R.string.DebugMenuLongPress), Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    FileLog.e(e);
+                // One tap looks for an update, the next one opens the debug menu.
+                if (LaunchActivity.instance != null) {
+                    LaunchActivity.instance.checkAppUpdate(true, new Browser.Progress());
                 }
                 return;
             }
@@ -1034,7 +1033,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     }
                     break;
             }
-            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\n%s", pInfo.versionName, code, abi));
+            return formatString(R.string.TelegramVersion, String.format(Locale.US, "%s (%d)\nTelegram %s (%d), %s", app.atomicgram.core.OwnIdentity.VERSION, app.atomicgram.core.OwnIdentity.BUILD, pInfo.versionName, code, abi));
         } catch (Exception e) {
             FileLog.e(e);
         }

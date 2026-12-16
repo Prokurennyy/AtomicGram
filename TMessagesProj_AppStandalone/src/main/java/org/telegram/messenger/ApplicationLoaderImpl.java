@@ -3,6 +3,9 @@ package org.telegram.messenger;
 import static org.telegram.messenger.AndroidUtilities.isInAirplaneMode;
 import static org.telegram.ui.PremiumPreviewFragment.applyNewSpan;
 
+import app.atomicgram.core.OwnIdentity;
+import app.atomicgram.core.OwnUpdater;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -98,8 +101,50 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         return exists;
     }
 
+    // Updates come from our GitHub releases, see OwnUpdater. The APK that the
+    // Telegram server offers belongs to the official app and is never shown.
     @Override
-    public boolean showUpdateAppPopup(Context context, TLRPC.TL_help_appUpdate update, int account) {
+    public boolean isCustomUpdate() {
+        return true;
+    }
+
+    @Override
+    public BetaUpdate getUpdate() {
+        return OwnUpdater.getInstance().getUpdate();
+    }
+
+    @Override
+    public void checkUpdate(boolean force, Runnable whenDone) {
+        OwnUpdater.getInstance().check(force, whenDone);
+    }
+
+    @Override
+    public void downloadUpdate() {
+        OwnUpdater.getInstance().download();
+    }
+
+    @Override
+    public void cancelDownloadingUpdate() {
+        OwnUpdater.getInstance().cancel();
+    }
+
+    @Override
+    public boolean isDownloadingUpdate() {
+        return OwnUpdater.getInstance().isDownloading();
+    }
+
+    @Override
+    public float getDownloadingUpdateProgress() {
+        return OwnUpdater.getInstance().getProgress();
+    }
+
+    @Override
+    public File getDownloadedUpdateFile() {
+        return OwnUpdater.getInstance().getFile();
+    }
+
+    @Override
+    public boolean showCustomUpdateAppPopup(Context context, BetaUpdate update, int account) {
         try {
             (new UpdateAppAlertDialog(context, update, account)).show();
         } catch (Exception e) {

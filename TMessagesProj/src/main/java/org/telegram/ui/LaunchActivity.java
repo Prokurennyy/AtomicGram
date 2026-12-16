@@ -6154,12 +6154,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     progress.end();
                     if (pendingUpdate == null) {
                         BaseFragment fragment = getLastFragment();
-                        if (fragment != null) {
+                        if (fragment != null && !app.atomicgram.core.OwnUpdater.getInstance().isLastCheckOk()) {
+                            BulletinFactory.of(fragment).createErrorBulletin(LocaleController.getString(R.string.ErrorOccurred)).show();
+                        } else if (fragment != null) {
                             BulletinFactory.of(fragment).createSimpleBulletin(R.raw.chats_infotip, LocaleController.getString(R.string.YourVersionIsLatest)).show();
                         }
                     }
                 }
-                if (pendingUpdate != null && !ApplicationLoader.applicationLoaderInstance.isDownloadingUpdate() && (first || prevUpdate == null || pendingUpdate.higherThan(prevUpdate))) {
+                if (pendingUpdate != null && !ApplicationLoader.applicationLoaderInstance.isDownloadingUpdate() && (force || first || prevUpdate == null || pendingUpdate.higherThan(prevUpdate))) {
                     ApplicationLoader.applicationLoaderInstance.showCustomUpdateAppPopup(LaunchActivity.this, pendingUpdate, currentAccount);
                 }
             });
