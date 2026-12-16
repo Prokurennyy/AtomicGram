@@ -193,11 +193,13 @@ void RunMemoryTrimNow(bool aggressive) {
 
 	// M4 hooks: session, custom emoji, history and dialogs caches.
 	Dialogs::InnerWidget::TrimAllOffscreenCaches(aggressive);
-	for (const auto &[index, account] : Core::App().domain().accounts()) {
-		if (const auto session = account->maybeSession()) {
-			auto &data = session->data();
-			data.trimExteraMemoryCaches(aggressive);
-			data.trimMemoryCaches(aggressive);
+	if (Core::IsAppLaunched()) {
+		for (const auto &[index, account] : Core::App().domain().accounts()) {
+			if (const auto session = account->maybeSession()) {
+				auto &data = session->data();
+				data.trimExteraMemoryCaches(aggressive);
+				data.trimMemoryCaches(aggressive);
+			}
 		}
 	}
 
@@ -248,6 +250,7 @@ void StartRamLimiter() {
 		EvaluateRamLimiter(false);
 	});
 	QObject::connect(app, &QCoreApplication::aboutToQuit, [] {
+		CancelScheduledMemoryTrim();
 		auto &state = Limiter();
 		state.timer.stop();
 		state.lifetime.destroy();

@@ -55,10 +55,7 @@ double CurrentWorkingSetMb() {
 			proc,
 			reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
 			sizeof(pmc))) {
-		const auto bytes = pmc.PrivateUsage > 0
-			? pmc.PrivateUsage
-			: pmc.WorkingSetSize;
-		return double(bytes) / (1024.0 * 1024.0);
+		return double(pmc.WorkingSetSize) / (1024.0 * 1024.0);
 	}
 	return 0.0;
 }
@@ -73,7 +70,7 @@ void ApplyWorkingSetLimit(int limitMb, bool hard) {
 				proc,
 				kDefaultMin,
 				kDefaultMax,
-				QUOTA_LIMITS_HARDWS_MAX_DISABLE);
+				QUOTA_LIMITS_HARDWS_MAX_DISABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE);
 			gHardLimitActive = false;
 			gHardLimitMb = 0;
 		}
@@ -82,6 +79,15 @@ void ApplyWorkingSetLimit(int limitMb, bool hard) {
 
 	gHardLimitActive = true;
 	gHardLimitMb = std::clamp(limitMb, 200, 4096);
+	const auto maxBytes = SIZE_T(gHardLimitMb) * 1024 * 1024;
+	const auto minBytes = std::min(SIZE_T(64) * 1024 * 1024, maxBytes / 2);
+	if (!SetProcessWorkingSetSizeEx(
+			proc,
+			minBytes,
+			maxBytes,
+			QUOTA_LIMITS_HARDWS_MAX_ENABLE | QUOTA_LIMITS_HARDWS_MIN_DISABLE)) {
+		SetProcessWorkingSetSizeEx(proc, minBytes, maxBytes, 0);
+	}
 }
 
 void SoftTrimWorkingSetToLimit(int limitMb) {

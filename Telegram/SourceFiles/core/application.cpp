@@ -515,6 +515,7 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	Extera::WsProxy::Stop();
 	Extera::Plugins::Shutdown();
 	Extera::Config::Instance().saveNow();
 	if (_savedWindows) {
