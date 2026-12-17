@@ -12176,4 +12176,8 @@
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
     <string name="OwnAppIconGlass">Glass</string>
+    <string name="OwnModsLook">Interface</string>
+    <string name="OwnModsStock">Telegram</string>
+    <string name="OwnModsLookInfo">Liquid Glass is the look of AtomicGram. Telegram brings the usual interface back, with its light and dark themes. Material You is being made.</string>
+    <string name="OwnModsInfo">Look of the app</string>
 </resources>

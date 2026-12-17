@@ -1,14 +1,21 @@
 package app.atomicgram.core;
 
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
+import android.os.Build;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -71,15 +78,82 @@ public final class OwnGlass {
         return active() ? top ? 0xFF3E3E3E : 0xFF272727 : color;
     }
 
-    /** The edge of a message. */
-    public static Paint rim(int alpha) {
-        if (rimPaint == null) {
-            rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            rimPaint.setStyle(Paint.Style.STROKE);
-            rimPaint.setStrokeWidth(AndroidUtilities.dpf2(0.6f));
+    public static final int IN = 0, OUT = 1, CARD = 2;
+
+    private static final float[] FILL_STOPS = {0f, 0.45f, 1f};
+    private static final int[][] FILL = {
+        {0x17FFFFFF, 0x06FFFFFF, 0x0DFFFFFF}, // their messages
+        {0x3BFFFFFF, 0x1FFFFFFF, 0x29FFFFFF}, // ours, a little lighter
+        {0x1CFFFFFF, 0x09FFFFFF, 0x0FFFFFFF}, // cards and buttons
+    };
+    private static final Paint[] fillPaints = new Paint[FILL.length];
+    private static Shader[] fillShaders;
+    private static Shader rimShader;
+    private static Paint glowPaint;
+    private static final Matrix matrix = new Matrix();
+    private static final Path cardPath = new Path();
+    private static final float[] cardRadii = new float[8];
+
+    private static void prepare() {
+        if (fillShaders != null) {
+            return;
         }
-        rimPaint.setColor(Math.round(0x30 * alpha / 255f) << 24 | 0xFFFFFF);
-        return rimPaint;
+        fillShaders = new Shader[FILL.length];
+        for (int i = 0; i < FILL.length; i++) {
+            fillShaders[i] = new LinearGradient(0, 0, 0, 1, FILL[i], FILL_STOPS, Shader.TileMode.CLAMP);
+            fillPaints[i] = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+            fillPaints[i].setShader(fillShaders[i]);
+        }
+        rimShader = new LinearGradient(0, 0, 0, 1, new int[] {0xB3FFFFFF, 0x1FFFFFFF, 0x17FFFFFF, 0x61FFFFFF},
+            new float[] {0f, 0.38f, 0.62f, 1f}, Shader.TileMode.CLAMP);
+        rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        rimPaint.setStyle(Paint.Style.STROKE);
+        rimPaint.setStrokeWidth(AndroidUtilities.dpf2(2f)); // the outer half is clipped
+        rimPaint.setShader(rimShader);
+        glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glowPaint.setStyle(Paint.Style.STROKE);
+    }
+
+    private static void fit(Shader shader, Paint paint, float top, float height) {
+        matrix.setScale(1, Math.max(1, height));
+        matrix.postTranslate(0, top);
+        shader.setLocalMatrix(matrix);
+        paint.setShader(shader);
+    }
+
+    /** Light in the glass: a gradient from above, a soft glow along the edge and a thin bright line on it. */
+    public static void shine(Canvas canvas, Path path, float top, float bottom, float alpha, int kind) {
+        if (alpha <= 0 || bottom <= top) {
+            return;
+        }
+        prepare();
+        final int a = Math.round(255 * Math.min(1, alpha));
+        // on a long post the light stays at its top, where it is seen
+        fit(fillShaders[kind], fillPaints[kind], top, Math.min(bottom - top, AndroidUtilities.dp(240)));
+        fillPaints[kind].setAlpha(a);
+        canvas.drawPath(path, fillPaints[kind]);
+
+        canvas.save();
+        canvas.clipPath(path);
+        glowPaint.setColor(0x0DFFFFFF);
+        glowPaint.setAlpha(0x0D * a / 255);
+        glowPaint.setStrokeWidth(AndroidUtilities.dpf2(12f));
+        canvas.drawPath(path, glowPaint);
+        glowPaint.setStrokeWidth(AndroidUtilities.dpf2(6f));
+        canvas.drawPath(path, glowPaint);
+        fit(rimShader, rimPaint, top, bottom - top);
+        rimPaint.setAlpha(a);
+        canvas.drawPath(path, rimPaint);
+        canvas.restore();
+    }
+
+    /** Cards of the settings and of the profile, its buttons. */
+    public static void card(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        cardRadii[0] = cardRadii[1] = cardRadii[2] = cardRadii[3] = topRadius;
+        cardRadii[4] = cardRadii[5] = cardRadii[6] = cardRadii[7] = bottomRadius;
+        cardPath.rewind();
+        cardPath.addRoundRect(rect, cardRadii, Path.Direction.CW);
+        shine(canvas, cardPath, rect.top, rect.bottom, alpha, CARD);
     }
 
     /** Behind the list of chats: only light over its own colour, nothing at the top where the header is plain. */
@@ -118,6 +192,27 @@ public final class OwnGlass {
         return true;
     }
 
+    /** Our theme by day and by night. */
+    public static Theme.ThemeInfo turnOn() {
+        final Theme.ThemeInfo theme = Theme.getTheme(THEME);
+        if (theme != null) {
+            Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
+            Theme.saveAutoNightThemeConfig();
+            Theme.setCurrentNightTheme(theme);
+        }
+        return theme;
+    }
+
+    /** Telegram as it comes: light or dark with the system. */
+    public static Theme.ThemeInfo turnOff() {
+        final Theme.ThemeInfo night = Theme.getTheme("Dark Blue");
+        Theme.setCurrentNightTheme(night);
+        Theme.selectedAutoNightType = Build.VERSION.SDK_INT >= 29 ? Theme.AUTO_NIGHT_TYPE_SYSTEM : Theme.AUTO_NIGHT_TYPE_NONE;
+        Theme.saveAutoNightThemeConfig();
+        final int mode = ApplicationLoader.applicationContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES ? night : Theme.getTheme("Blue");
+    }
+
     /** Glass is seen only over something, plain black would hide it. */
     public static Drawable wallpaper() {
         final BitmapDrawable drawable = new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), smoke());
@@ -138,8 +233,8 @@ public final class OwnGlass {
                     seed ^= seed >>> 17;
                     seed ^= seed << 5;
                     final float grain = (seed & 0xFF) / 255f - 0.5f;
-                    final float light = 9 + 72 * puff(u - 0.84f, v - 0.11f, 0.60f, 0.24f)
-                        + 40 * puff(u - 0.08f, v - 0.50f, 0.54f, 0.24f) + 72 * puff(u - 0.78f, v - 0.93f, 0.66f, 0.25f) + 2.4f * grain;
+                    final float light = 9 + 54 * puff(u - 0.84f, v - 0.11f, 0.60f, 0.24f)
+                        + 32 * puff(u - 0.08f, v - 0.50f, 0.54f, 0.24f) + 54 * puff(u - 0.78f, v - 0.93f, 0.66f, 0.25f) + 2.4f * grain;
                     final int c = Math.max(0, Math.min(255, Math.round(light)));
                     pixels[i] = 0xFF000000 | c << 16 | c << 8 | c;
                 }

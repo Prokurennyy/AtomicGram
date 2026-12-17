@@ -266,4 +266,8 @@
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
     <string name="OwnAppIconGlass">Стекло</string>
+    <string name="OwnModsLook">Интерфейс</string>
+    <string name="OwnModsStock">Обычный Telegram</string>
+    <string name="OwnModsLookInfo">Liquid Glass — вид AtomicGram. Обычный Telegram вернёт привычный интерфейс со светлой и тёмной темой. Material You в работе.</string>
+    <string name="OwnModsInfo">Вид приложения</string>
 </resources>

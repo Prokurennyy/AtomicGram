@@ -81,6 +81,7 @@ def vector(size, share, plate):
 
 
 (RES / 'drawable/icon_plane.xml').write_text(vector(108, .48, 0))
+(RES / 'drawable/settings_atomic.xml').write_text(vector(24, .96, 0))
 (RES / 'drawable/tg_splash_320.xml').write_text(vector(320, .36, .3))
 (RES / 'drawable/icon_background_sa.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">

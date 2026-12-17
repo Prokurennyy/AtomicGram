@@ -44,8 +44,8 @@ for key in sorted(set(night) | {k for k, c in default.items() if c >> 24 and col
             theme[key] = c
         continue
     v = light(c)
-    if OUT.match(key):  # our messages turn over: white with dark text
-        theme[key] = grey(.04 if v > .55 else .3, c) if c >> 24 == 255 else grey(0, c)
+    if OUT.match(key):  # our messages are glass too, with white text
+        theme[key] = grey(.95 if v > .55 else .72, c) if c >> 24 == 255 else grey(1, c)
     elif re.match(r'avatar_background', key):
         theme[key] = grey(.26 + v * .22, c)
     elif re.match(r'avatar_nameInMessage', key):
@@ -74,26 +74,27 @@ put(0xff151515, 'dialogBackground chat_messagePanelBackground chat_topPanelBackg
 put(0xffe6e6e6, 'glass_defaultIcon glass_defaultText glass_tabUnselected')
 put(0xffffffff, 'glass_tabSelected glass_tabSelectedText')
 # Their messages are light glass: the wallpaper shows through a little, the text stays readable.
-put(0xd9202020, 'chat_inBubble')
-put(0xf0343434, 'chat_inBubbleSelected')
+put(0x4d0c0c0c, 'chat_inBubble')
+put(0x99404040, 'chat_inBubbleSelected')
 put(0x00000000, 'chat_inBubbleShadow chat_outBubbleShadow')
-put(0xfff2f2f2, 'chat_outBubble')
-put(0xffd0d0d0, 'chat_outBubbleSelected')
+put(0x4d1c1c1c, 'chat_outBubble')
+put(0x99505050, 'chat_outBubbleSelected')
 put(0x00000000, 'chat_outBubbleGradient chat_outBubbleGradient2 chat_outBubbleGradient3')
-put(0xff0a0a0a, 'chat_messageTextOut chat_outLoader chat_outLoaderSelected chat_compact_outAccent chat_compact_outAccentFill')
-put(0xffffffff, 'chat_outMediaIcon chat_outMediaIconSelected chat_compact_outAccentIcon chat_msgIvButtonPrimaryOutText')
-put(0xffa0a0a0, 'chat_inMenu')
-put(0xff0b57d0, 'chat_messageLinkOut')
+put(0xffffffff, 'chat_messageTextOut')
+put(0xff8a8a8a, 'chat_outLoader chat_outLoaderSelected')
+put(0xffffffff, 'chat_outMediaIcon chat_outMediaIconSelected chat_msgIvButtonPrimaryOutText')
+put(0xffa9cbff, 'chat_messageLinkOut')
 put(0xff8ab8ff, 'chat_messageLinkIn windowBackgroundWhiteLinkText dialogTextLink')
-put(0xff5f5f5f, 'chat_outTimeText chat_outTimeSelectedText chat_outSentCheck chat_outSentCheckSelected chat_outSentCheckRead chat_outSentCheckReadSelected chat_outSentClock chat_outSentClockSelected chat_outViews chat_outViewsSelected chat_outFileInfoText chat_outFileInfoSelectedText chat_outMenu chat_outMenuSelected')
-put(0xb0000000, 'chat_compact_outSecondaryText chat_compact_outTimeText')
+put(0xffd2d2d2, 'chat_outTimeText chat_outTimeSelectedText chat_outSentCheck chat_outSentCheckSelected chat_outSentCheckRead chat_outSentCheckReadSelected chat_outSentClock chat_outSentClockSelected chat_outViews chat_outViewsSelected chat_outFileInfoText chat_outFileInfoSelectedText chat_outMenu chat_outMenuSelected')
+put(0xd0ffffff, 'chat_compact_outSecondaryText chat_compact_outTimeText')
 # Voice messages: what has been played has to differ from the rest.
 put(0xfff2f2f2, 'chat_inVoiceSeekbarFill chat_inAudioSeekbarFill')
 put(0xff8a8a8a, 'chat_inVoiceSeekbar chat_inVoiceSeekbarSelected chat_inAudioSeekbar chat_inAudioSeekbarSelected')
-put(0xff0a0a0a, 'chat_outVoiceSeekbarFill chat_outAudioSeekbarFill')
-put(0xff9c9c9c, 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
+put(0xffffffff, 'chat_outVoiceSeekbarFill chat_outAudioSeekbarFill')
+put(0xffa6a6a6, 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
 put(0xff707070, 'chat_inLoader chat_inLoaderSelected')
-put(0xffa8a8a8, 'chat_inAudioDurationText chat_inAudioDurationSelectedText')
+put(0xffbababa, 'chat_inAudioDurationText chat_inAudioDurationSelectedText chat_inAudioPerfomerText chat_inContactPhoneText chat_inFileInfoText chat_inReplyMediaMessageText chat_inTimeText chat_inVenueInfoText chat_inViews chat_inMenu')
+put(0xffffffff, 'chat_outPsaNameText')
 put(0xff8c8c8c, 'chat_messagePanelHint')
 # White buttons and counters with dark text.
 put(0xfff2f2f2, 'chats_unreadCounter featuredStickers_addButton chats_onlineCircle switchTrackChecked radioBackgroundChecked dialogRadioBackgroundChecked')
@@ -131,6 +132,8 @@ for fg, bg, need in [(k, 'chat_outBubble', 3 if re.search('Line|Seekbar|Progress
         print('no key', fg)
         continue
     base = over(theme[bg], 0xff0a0a0a)
+    if bg in ('chat_inBubble', 'chat_outBubble'):  # the brightest smoke under it and our light over it, see OwnGlass
+        base = [x + (1 - x) * (.06 if bg == 'chat_inBubble' else .17) for x in over(theme[bg], 0xff3b3b3b)]
     flat = 0xff000000 | sum(round(x * 255) << s for x, s in zip(base, (16, 8, 0)))
     got = contrast(over(theme[fg], flat), base)
     if got < need:

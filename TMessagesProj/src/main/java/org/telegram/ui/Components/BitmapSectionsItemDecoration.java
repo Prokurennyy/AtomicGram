@@ -110,6 +110,10 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         verticesPaint.setColor(Color.WHITE);
     }
 
+    private boolean hasOwnCorners() { // Own: our theme can be turned on while the screen is open
+        return ownCorners || app.atomicgram.core.OwnGlass.active();
+    }
+
     public boolean isDrawBackground() {
         return drawBackground;
     }
@@ -160,6 +164,14 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
     public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
         if (recyclerView != parent) return;
         updateBackgroundColor();
+        if (app.atomicgram.core.OwnGlass.active()) { // Own: smoke, then glass over it
+            if (drawBackground) {
+                canvas.drawRect(0.0f, 0.0f, parent.getWidth(), parent.getHeight(), backgroundPaint);
+            }
+            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent);
+            drawSectionsBackgrounds(canvas);
+            return;
+        }
         if (!drawBackground) {
             drawSectionsBackgrounds(canvas);
             return;
@@ -199,6 +211,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         try {
             canvas.clipRect(position);
             capturingSections = true;
+            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
             drawSectionsBackgrounds(canvas);
         } finally {
             capturingSections = false;
@@ -492,7 +505,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
                 parent.getWidth() - parent.getPaddingRight() - padding,
                 drawTo
         );
-        if (ownCorners) {
+        if (hasOwnCorners()) {
             final float topRadius = isTopWithContentAbove(drawFrom) ? 0.0f : radius * drawAlpha;
             drawSectionBackground.run(canvas, backgroundRect, topRadius, radius * drawAlpha, drawAlpha);
             return;
@@ -531,7 +544,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
             }
             if (from < to) {
                 backgroundRect.set(parent.getPaddingLeft() + padding, from, parent.getWidth() - parent.getPaddingRight() - padding, to);
-                if (ownCorners) {
+                if (hasOwnCorners()) {
                     drawSectionBackground.run(canvas, backgroundRect, isTopWithContentAbove(from) ? 0.0f : radius, radius, 1.0f);
                 } else {
                     drawSectionRect(canvas, backgroundRect, 1.0f);
@@ -551,7 +564,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
                 Math.min(parent.getHeight() - (parent.applyPaddingToSections ? parent.getPaddingBottom() : -radius), RecyclerListView.bottom(to) + (hasBelow ? radius : 0.0f) - bottomMargin)
         );
         if (backgroundRect.bottom < backgroundRect.top) return;
-        if (ownCorners) {
+        if (hasOwnCorners()) {
             // rounded where the section starts or ends on the screen, as the corners of onDrawOver would be
             final int fromPosition = parent.getChildAdapterPosition(from);
             final int toPosition = parent.getChildAdapterPosition(to);
@@ -687,7 +700,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
-        if (recyclerView != parent || radius <= 0.0f || ownCorners) return;
+        if (recyclerView != parent || radius <= 0.0f || hasOwnCorners()) return;
         updateBackgroundColor();
         ensureBitmaps();
         final int saveCount = clipOutContentAboveTops(canvas);

@@ -156,6 +156,9 @@ public class ProfileActionsView extends View {
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
+        if (app.atomicgram.core.OwnGlass.active()) { // Own
+            app.atomicgram.core.OwnGlass.card(canvas, rect, radius, radius, alpha);
+        }
     }
 
     /** The glass of the buttons that are not drawn any more is out of the capture. */

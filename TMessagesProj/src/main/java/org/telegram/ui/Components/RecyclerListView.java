@@ -3674,6 +3674,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         @Override
         public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
             if (parent instanceof RecyclerListView) {
+                app.atomicgram.core.OwnGlass.drawSmoke(c, parent); // Own
                 ((RecyclerListView) parent).drawSectionsBackgrounds(c);
             }
         }
@@ -3682,6 +3683,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void capture(Canvas canvas, RectF position) {
             canvas.save();
             canvas.clipRect(position);
+            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
             parent.drawSectionsBackgrounds(canvas);
             canvas.restore();
         }
@@ -3861,6 +3863,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
+        if (app.atomicgram.core.OwnGlass.active()) { // Own: glass
+            app.atomicgram.core.OwnGlass.card(canvas, rect, topRadius, bottomRadius, alpha);
+            return;
+        }
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
