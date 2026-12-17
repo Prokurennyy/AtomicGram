@@ -29,7 +29,8 @@ final class AudioRecorderNative {
                 sampleRate,
                 prefixFile == null ? null : prefixFile.getAbsolutePath(),
                 prefixStartMs,
-                prefixEndMs
+                prefixEndMs,
+                org.telegram.utils.settings.SharedSettings.ownVoiceHighQuality.get() ? 64 * 1024 : 0 // Own
         );
         return handle == 0L ? null : new AudioRecorderNative(handle);
     }
@@ -97,7 +98,8 @@ final class AudioRecorderNative {
             int sampleRate,
             @Nullable String prefixPath,
             long prefixStartMs,
-            long prefixEndMs
+            long prefixEndMs,
+            int voiceBitrate
     );
 
     private static native int nWriteFrame(long handle, ByteBuffer frame, int length);

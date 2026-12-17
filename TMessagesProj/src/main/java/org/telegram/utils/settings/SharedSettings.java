@@ -11,7 +11,10 @@ public final class SharedSettings {
         BooleanSetting.of("audio_recorder_v2_enabled", BuildConfig.DEBUG_VERSION);
 
     public static final EnumSetting<AudioRecordingSession.NoiseSuppression> audioRecorderNoiseSuppression =
-        EnumSetting.of("audio_recorder_noise_suppression", AudioRecordingSession.NoiseSuppression.DISABLED);
+        EnumSetting.of("audio_recorder_noise_suppression", AudioRecordingSession.NoiseSuppression.RNNOISE); // Own: soft by default
+
+    public static final BooleanSetting ownVoiceHighQuality =
+        BooleanSetting.of("own_voice_high_quality", true);
 
     public static final EnumSetting<RoundVideoSession.OutputResolution> roundVideoOutputResolution =
         EnumSetting.of("round_video_output_resolution", RoundVideoSession.OutputResolution.P480);

@@ -241,8 +241,8 @@ final class AudioCapture {
             if (encoder == null) {
                 throw new IllegalStateException("Unable to initialize native Opus recorder");
             }
-            if (noiseSuppression == AudioRecordingSession.NoiseSuppression.RNNOISE) {
-                noiseSuppressor = AudioNoiseSuppressor.create();
+            if (noiseSuppression != AudioRecordingSession.NoiseSuppression.DISABLED) {
+                noiseSuppressor = AudioNoiseSuppressor.create(noiseSuppression == AudioRecordingSession.NoiseSuppression.STRONG ? 2 : 1);
                 if (noiseSuppressor == null) {
                     diagnostics.log("RNNoise unavailable; recording unprocessed PCM");
                 } else {

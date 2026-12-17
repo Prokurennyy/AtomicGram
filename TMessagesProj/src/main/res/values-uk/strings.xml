@@ -291,4 +291,12 @@
     <string name="OwnColorOrange">Помаранчевий</string>
     <string name="OwnColorPink">Рожевий</string>
     <string name="OwnColorPurple">Фіолетовий</string>
+    <string name="OwnModsVoice">Голосові</string>
+    <string name="OwnVoiceQuality">Висока якість</string>
+    <string name="OwnVoiceQualityInfo">Бітрейт удвічі вищий: голос чистіший, хвилина займає близько 0,5 МБ.</string>
+    <string name="OwnModsNoise">Шумодав</string>
+    <string name="OwnNoiseOff">Вимкнено</string>
+    <string name="OwnNoiseSoft">М’який</string>
+    <string name="OwnNoiseStrong">Сильний</string>
+    <string name="OwnNoiseInfo">М’який зберігає живий голос і приглушує паузи. Сильний для гучних місць. Для музики краще вимкнути. Працює в телефоні, нікуди нічого не надсилає.</string>
 </resources>

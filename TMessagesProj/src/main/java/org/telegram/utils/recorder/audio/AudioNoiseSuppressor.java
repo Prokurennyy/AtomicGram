@@ -16,8 +16,8 @@ final class AudioNoiseSuppressor {
         this.nativeHandle = nativeHandle;
     }
 
-    static @Nullable AudioNoiseSuppressor create() {
-        long handle = nCreate();
+    static @Nullable AudioNoiseSuppressor create(int level) {
+        long handle = nCreate(level);
         return handle == 0L ? null : new AudioNoiseSuppressor(handle);
     }
 
@@ -48,7 +48,7 @@ final class AudioNoiseSuppressor {
         }
     }
 
-    private static native long nCreate();
+    private static native long nCreate(int level);
 
     private static native boolean nProcess(long handle, ByteBuffer pcm, int sampleCount);
 

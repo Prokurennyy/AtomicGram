@@ -71,8 +71,10 @@ public final class AudioRecordingSession {
     public enum NoiseSuppression {
         /** Records microphone PCM without software noise suppression. */
         DISABLED,
-        /** Applies the bundled RNNoise model to 48 kHz mono PCM. */
-        RNNOISE
+        /** Applies the bundled RNNoise model to 48 kHz mono PCM, with a part of the untouched voice, see own_voice.h. */
+        RNNOISE,
+        /** The same with less of the untouched voice. */
+        STRONG
     }
 
     /** Receives lifecycle, waveform and playback events used by the host UI. */

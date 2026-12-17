@@ -7,6 +7,7 @@
 #include <opusfile.h>
 #include <math.h>
 #include <rnnoise.h>
+#include "own_voice.h"
 #include "c_utils.h"
 #include "libavformat/avformat.h"
 #include "libavcodec/avcodec.h"
@@ -1135,6 +1136,7 @@ typedef struct {
     float *input;
     float *output;
     int frame_size;
+    OwnVoice voice; // Own
 } AudioNoiseSuppressorContext;
 
 static void destroyAudioNoiseSuppressorContext(AudioNoiseSuppressorContext *context) {
@@ -1149,7 +1151,7 @@ static void destroyAudioNoiseSuppressorContext(AudioNoiseSuppressorContext *cont
     free(context);
 }
 
-static AudioNoiseSuppressorContext *createAudioNoiseSuppressorContext() {
+static AudioNoiseSuppressorContext *createAudioNoiseSuppressorContext(int level) {
     AudioNoiseSuppressorContext *context = calloc(1, sizeof(AudioNoiseSuppressorContext));
     if (!context) {
         return NULL;
@@ -1162,6 +1164,7 @@ static AudioNoiseSuppressorContext *createAudioNoiseSuppressorContext() {
     context->input = malloc(sizeof(float) * context->frame_size);
     context->output = malloc(sizeof(float) * context->frame_size);
     context->state = rnnoise_create(NULL);
+    own_voice_init(&context->voice, level);
     if (!context->input || !context->output || !context->state) {
         destroyAudioNoiseSuppressorContext(context);
         return NULL;
@@ -1186,7 +1189,8 @@ static int processAudioNoiseSuppressor(
         for (int index = blockSamples; index < context->frame_size; index++) {
             context->input[index] = 0.0f;
         }
-        rnnoise_process_frame(context->state, context->output, context->input);
+        const float speech = rnnoise_process_frame(context->state, context->output, context->input);
+        own_voice_mix(&context->voice, context->input, context->output, context->frame_size, speech); // Own
         for (int index = 0; index < blockSamples; index++) {
             if (!isfinite(context->output[index])) {
                 return 0;
@@ -1875,7 +1879,8 @@ JNIEXPORT jlong Java_org_telegram_utils_recorder_audio_AudioRecorderNative_nCrea
         jint sampleRate,
         jstring prefixPath,
         jlong prefixStartMs,
-        jlong prefixEndMs
+        jlong prefixEndMs,
+        jint voiceBitrate
 ) {
     const char *pathString = (*env)->GetStringUTFChars(env, path, 0);
     if (!pathString) {
@@ -1886,6 +1891,9 @@ JNIEXPORT jlong Java_org_telegram_utils_recorder_audio_AudioRecorderNative_nCrea
     (*env)->ReleaseStringUTFChars(env, path, pathString);
     if (!recorder) {
         return 0;
+    }
+    if (voiceBitrate > 0) { // Own
+        opus_encoder_ctl(recorder->encoder, OPUS_SET_BITRATE(voiceBitrate));
     }
 
     if (prefixPath) {
@@ -1988,9 +1996,10 @@ JNIEXPORT jbyteArray Java_org_telegram_utils_recorder_audio_AudioRecorderNative_
 
 JNIEXPORT jlong Java_org_telegram_utils_recorder_audio_AudioNoiseSuppressor_nCreate(
         JNIEnv *env,
-        jclass clazz
+        jclass clazz,
+        jint level
 ) {
-    return (jlong) (intptr_t) createAudioNoiseSuppressorContext();
+    return (jlong) (intptr_t) createAudioNoiseSuppressorContext(level);
 }
 
 JNIEXPORT jboolean Java_org_telegram_utils_recorder_audio_AudioNoiseSuppressor_nProcess(

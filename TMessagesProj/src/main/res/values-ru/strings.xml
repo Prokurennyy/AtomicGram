@@ -278,4 +278,12 @@
     <string name="OwnColorOrange">Оранжевый</string>
     <string name="OwnColorPink">Розовый</string>
     <string name="OwnColorPurple">Фиолетовый</string>
+    <string name="OwnModsVoice">Голосовые</string>
+    <string name="OwnVoiceQuality">Высокое качество</string>
+    <string name="OwnVoiceQualityInfo">Битрейт вдвое выше: голос чище, минута занимает около 0,5 МБ.</string>
+    <string name="OwnModsNoise">Шумодав</string>
+    <string name="OwnNoiseOff">Выключен</string>
+    <string name="OwnNoiseSoft">Мягкий</string>
+    <string name="OwnNoiseStrong">Сильный</string>
+    <string name="OwnNoiseInfo">Мягкий сохраняет живой голос и приглушает паузы. Сильный для шумных мест. Для музыки лучше выключить. Работает в телефоне, никуда ничего не отправляет.</string>
 </resources>

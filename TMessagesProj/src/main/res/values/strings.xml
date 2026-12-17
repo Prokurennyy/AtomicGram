@@ -12188,4 +12188,12 @@
     <string name="OwnColorOrange">Orange</string>
     <string name="OwnColorPink">Pink</string>
     <string name="OwnColorPurple">Purple</string>
+    <string name="OwnModsVoice">Voice messages</string>
+    <string name="OwnVoiceQuality">High quality</string>
+    <string name="OwnVoiceQualityInfo">Twice the bitrate: the voice is cleaner, a minute takes about 0.5 MB.</string>
+    <string name="OwnModsNoise">Noise reduction</string>
+    <string name="OwnNoiseOff">Off</string>
+    <string name="OwnNoiseSoft">Soft</string>
+    <string name="OwnNoiseStrong">Strong</string>
+    <string name="OwnNoiseInfo">Soft keeps the voice natural and quiets the pauses. Strong is for loud places. Turn it off to record music. Works on the phone, nothing is sent anywhere.</string>
 </resources>
