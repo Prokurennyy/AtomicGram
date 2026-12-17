@@ -1,7 +1,8 @@
 name: Android
 
-# Every push is built and started in an emulator. A push that raises OWN_BUILD in
-# gradle.properties is also published, and the installed apps offer to update.
+# Every push is built, started in an emulator and put into a draft release that only
+# the owner sees. It is tested on a phone first. A push that sets OWN_PUBLISH to the
+# number of that build publishes the very same APK, and the installed apps offer to update.
 
 on:
   push:
@@ -17,7 +18,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  mode:
+    name: Test or publish
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: mode
+        run: |
+          BUILD="$(sed -n 's/^OWN_BUILD=//p' gradle.properties)"
+          PUBLISH="$(sed -n 's/^OWN_PUBLISH=//p' gradle.properties)"
+          [ "$BUILD" = "$PUBLISH" ] && M=true || M=false
+          echo "build $BUILD, publish $PUBLISH: $M"
+          echo "publish=$M" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: mode
+    if: needs.mode.outputs.publish != 'true'
     name: Build ${{ matrix.abi }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -135,8 +153,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: python3 tools/own/smoke.py out/AtomicGram.apk
 
-  publish:
-    name: Publish the update
+  draft:
+    name: Draft for a test on a phone
     needs: [build, smoke]
     if: needs.build.outputs.signed == 'true' && github.ref == 'refs/heads/android'
     runs-on: ubuntu-latest
@@ -153,18 +171,44 @@ jobs:
           name: AtomicGram-android-arm64-v8a
           path: out
 
+      - name: Draft
+        run: |
+          VERSION="$(sed -n 's/^OWN_VERSION=//p' gradle.properties)"
+          BUILD="$(sed -n 's/^OWN_BUILD=//p' gradle.properties)"
+          TAG="android-$VERSION-$BUILD"
+          DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)"
+          if [ "$DRAFT" = false ]; then
+            echo "$TAG is already published. Raise OWN_BUILD for the next one."
+            exit 0
+          fi
+          [ "$DRAFT" = none ] || gh release delete "$TAG" --yes
+          awk '/^## /{n++; next} n==1' CHANGELOG.md | sed '/./,$!d' > notes.md
+          gh release create "$TAG" out/AtomicGram.apk --draft --target "$GITHUB_SHA" --prerelease \
+            --title "AtomicGram для Android $VERSION" --notes-file notes.md
+
+  publish:
+    name: Publish the tested build
+    needs: mode
+    if: needs.mode.outputs.publish == 'true' && github.ref == 'refs/heads/android'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Release
         run: |
           VERSION="$(sed -n 's/^OWN_VERSION=//p' gradle.properties)"
           BUILD="$(sed -n 's/^OWN_BUILD=//p' gradle.properties)"
           TAG="android-$VERSION-$BUILD"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "$TAG is already published. Raise OWN_BUILD to publish an update."
-            exit 0
-          fi
+          gh release view "$TAG" --json isDraft,assets --jq '[.isDraft, (.assets | length)] | @tsv'
+          mkdir out
+          gh release download "$TAG" --pattern AtomicGram.apk --dir out
           awk '/^## /{n++; next} n==1' CHANGELOG.md | sed '/./,$!d' > notes.md
-          gh release create "$TAG" out/AtomicGram.apk --target "$GITHUB_SHA" --prerelease \
-            --title "AtomicGram для Android $VERSION ($BUILD)" --notes-file notes.md
+          gh release edit "$TAG" --draft=false --notes-file notes.md
           # The apps read this file last, when the APK is already in its place.
           jq -n --arg version "$VERSION" --argjson build "$BUILD" --rawfile changelog notes.md \
             --arg url "https://github.com/$GH_REPO/releases/download/$TAG/AtomicGram.apk" \
