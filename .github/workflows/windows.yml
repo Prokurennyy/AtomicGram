@@ -130,8 +130,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 350
     steps:
-      # Without it the disk fills up near the end, then the page file can not
-      # grow and the compiler reports that it is out of heap space.
+      # Disk C is small: when it is full the page file can not grow and the
+      # compiler is out of heap space. Disk D has about 200 GB for the output.
       - name: Free disk space
         shell: pwsh
         run: |
@@ -164,6 +164,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           architecture: x64
+
+      - name: More memory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force D:\own_out | Out-Null
+          New-Item -ItemType Junction -Path TBuild\tdesktop\out -Target D:\own_out | Out-Null
+          & TBuild\tdesktop\tools\own\ci_pagefile.ps1
 
       # Plugins and the WebSocket proxy run on this bundled Python.
       - name: Bundle Python
@@ -202,14 +209,16 @@ jobs:
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON || exit /b 1
-          cmake --build ..\out --config Release --target Telegram --parallel
+          cmake --build ..\out --config Release --target Telegram --parallel && exit /b 0
+          echo ::warning::The first pass failed, finishing with fewer compilers at once
+          cmake --build ..\out --config Release --target Telegram -- /p:CL_MPCount=2
 
       - name: Free space after the build
         if: always()
         shell: pwsh
         run: |
           Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
-          '{0:N1} GB in out' -f ((Get-ChildItem TBuild\tdesktop\out -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB)
+          '{0:N1} GB in out' -f ((Get-ChildItem D:\own_out -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB)
 
       - name: Pack
         shell: pwsh
