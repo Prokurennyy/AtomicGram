@@ -56,6 +56,7 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item "C:\Android", "C:\Miniconda", "C:\ghcup", "C:\cabal", "C:\vcpkg", "C:\selenium", "C:\rtools*", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\hostedtoolcache\windows\Ruby*", "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
           exit 0
 
       # The preparation scripts expect this exact layout and folder name.
@@ -129,6 +130,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 350
     steps:
+      # Without it the disk fills up near the end, then the page file can not
+      # grow and the compiler reports that it is out of heap space.
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Remove-Item "C:\Android", "C:\Miniconda", "C:\ghcup", "C:\cabal", "C:\vcpkg", "C:\selenium", "C:\rtools*", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\hostedtoolcache\windows\Ruby*", "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
+          exit 0
+
       - name: Layout
         run: |
           mkdir %USERPROFILE%\TBuild\Libraries\win64
@@ -193,6 +203,13 @@ jobs:
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON || exit /b 1
           cmake --build ..\out --config Release --target Telegram --parallel
+
+      - name: Free space after the build
+        if: always()
+        shell: pwsh
+        run: |
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
+          '{0:N1} GB in out' -f ((Get-ChildItem TBuild\tdesktop\out -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB)
 
       - name: Pack
         shell: pwsh
