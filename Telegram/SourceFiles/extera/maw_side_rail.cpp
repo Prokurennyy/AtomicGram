@@ -91,7 +91,6 @@ const std::vector<ItemDef> &AllItems() {
 		{ u"archive"_q, u"Архив"_q, &st::menuIconArchive },
 		{ u"plugins"_q, u"Плагины"_q, &st::exteraIconPlugins },
 		{ u"ghost"_q, u"Режим призрака"_q, &st::menuIconStealth },
-		{ u"ai"_q, u"Чат с ИИ"_q, &st::exdMenuIconAi },
 		{ u"night"_q, u"Ночной режим"_q, &st::menuIconNightMode },
 	};
 	return items;
@@ -181,8 +180,6 @@ void TriggerItem(
 		Extera::Config::Instance().setBool(
 			u"ayu_ghost_mode"_q,
 			!Extera::Bool(u"ayu_ghost_mode"_q));
-	} else if (id == u"ai"_q) {
-		Extera::ShowAiChat(controller);
 	} else if (id == u"night"_q) {
 		Window::Theme::ToggleNightMode();
 	}

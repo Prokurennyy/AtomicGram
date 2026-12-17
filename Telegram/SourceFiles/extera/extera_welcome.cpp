@@ -1,6 +1,7 @@
 #include "extera/extera_welcome.h"
 
 #include "own/own_identity.h"
+#include "own/own_policy.h"
 
 #include "base/call_delayed.h"
 #include "core/application.h"
@@ -110,10 +111,12 @@ void FillPremium(
 		tr::lng_exd_premium_limits(),
 		Bool(u"local_premium"_q),
 		key(u"local_premium"_q));
-	toggle(
-		tr::lng_exd_premium_no_ads(),
-		Bool(u"premium_no_ads"_q),
-		key(u"premium_no_ads"_q));
+	if (!Own::Policy::IsLocked(u"premium_no_ads"_q)) {
+		toggle(
+			tr::lng_exd_premium_no_ads(),
+			Bool(u"premium_no_ads"_q),
+			key(u"premium_no_ads"_q));
+	}
 	toggle(
 		tr::lng_extera_local_premium(),
 		Bool(u"local_premium_emoji"_q),
@@ -126,6 +129,9 @@ void FillPremium(
 			settings->setTranslateChatEnabled(value);
 			Core::App().saveSettingsDelayed();
 		});
+	if (Own::Policy::IsLocked(u"transcribe_provider"_q)) {
+		return;
+	}
 	const auto provider = content->lifetime().make_state<
 		rpl::variable<int>>(Int(u"transcribe_provider"_q));
 	const auto options = std::vector<QString>{

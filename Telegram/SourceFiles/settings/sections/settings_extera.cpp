@@ -222,6 +222,9 @@ void AddChoice(
 		QStringList keywords = {},
 		Fn<void(QPainter&, QRect, int)> paintOption = nullptr,
 		const style::icon *icon = nullptr) {
+	if (Own::Policy::IsLocked(key)) {
+		return;
+	}
 	const auto controller = builder.controller();
 	const auto optionText = [=](int index) {
 		return (index >= 0 && index < int(options.size()))
@@ -4729,6 +4732,9 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 // AI Chat
 
 void BuildAiChat(SectionBuilder &builder) {
+	if (Own::Policy::IsLocked(u"ai_chat_main"_q)) {
+		return;
+	}
 	const auto controller = builder.controller();
 
 	builder.add([=](const WidgetContext &ctx) {
@@ -5120,7 +5126,8 @@ void BuildPlugins(SectionBuilder &builder) {
 		PartPlugins0(builder);
 		PartPlugins1(builder);
 		PartPlugins2(builder);
-		if (!Extera::Bool(u"ai_chat_main"_q)) {
+		if (!Own::Policy::IsLocked(u"ai_chat_main"_q)
+			&& !Extera::Bool(u"ai_chat_main"_q)) {
 			PartChats1(builder);
 		}
 	});
@@ -5372,7 +5379,7 @@ void PartPremium(SectionBuilder &builder) {
 				&tr::lng_exd_premium_transcribe_gemini,
 			},
 			{ u"voice"_q, u"transcribe"_q });
-		builder.addButton({
+		if (!Own::Policy::IsLocked(u"transcribe_provider"_q)) builder.addButton({
 			.id = u"extera/premium_gemini_key"_q,
 			.title = tr::lng_exd_premium_gemini_key(),
 			.st = &st::settingsButtonNoIcon,

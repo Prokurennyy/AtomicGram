@@ -16,6 +16,7 @@
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/file_utilities.h"
+#include "core/local_url_handlers.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_peer.h"
@@ -28,6 +29,7 @@
 #include <QtWidgets/QApplication>
 #include "extera/extera_views.h"
 #include "extera/exd_plugin_webview.h"
+#include "own/own_plugin_net.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
@@ -1314,6 +1316,12 @@ PyObject *NativeSbxToast(PyObject *self, PyObject *args) {
 	return !denied.contains(mtpTypeId(primes[0]));
 }
 
+[[nodiscard]] bool LinkDenied(const QString &owner, const QString &link) {
+	const auto local = Core::TryConvertUrlToLocal(link.trimmed());
+	return !local.startsWith(u"tg://"_q, Qt::CaseInsensitive)
+		&& NetworkDenied(owner, link);
+}
+
 PyObject *NativeOpenUrl(PyObject *self, PyObject *args) {
 	const char *text = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &text)) {
@@ -1324,6 +1332,11 @@ PyObject *NativeOpenUrl(PyObject *self, PyObject *args) {
 	const auto trusted = !owner.isEmpty()
 		&& owner != u"<unknown>"_q
 		&& SandboxQuery(u"extra_allowed"_q, owner, u"links"_q).toBool();
+	// Own: a browser would carry the data out even without network access.
+	if (LinkDenied(owner, value)) {
+		LOG(("Plugins: link blocked for %1, no network access").arg(owner));
+		return Py_BuildValue("");
+	}
 	crl::on_main([=] {
 		Instance().urlFromPlugin = true;
 		if (trusted) {
@@ -1481,18 +1494,9 @@ PyObject *NativeWebviewOpen(PyObject *self, PyObject *args) {
 	}
 	auto data = QJsonDocument::fromJson(QByteArray(payload)).object();
 	const auto owner = SandboxOwnerNow();
-	auto netOff = owner.isEmpty() || owner == u"<unknown>"_q;
-	if (!netOff) {
-		const auto rules = SandboxQuery(u"permissions"_q, owner).toObject();
-		const auto net = rules.value(u"net"_q).toArray();
-		for (const auto &rule : net) {
-			const auto entry = rule.toObject();
-			if (entry.value(u"key"_q).toString() == u"*"_q
-				&& entry.value(u"rule"_q).toString() == u"deny"_q) {
-				netOff = true;
-			}
-		}
-	}
+	const auto netOff = owner.isEmpty()
+		|| owner == u"<unknown>"_q
+		|| Own::PluginNet::PageOffline(SandboxQuery(u"permissions"_q, owner));
 	data.insert(u"owner"_q, owner);
 	data.insert(u"net_off"_q, netOff);
 	const auto value = QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact));
@@ -2689,6 +2693,14 @@ QJsonValue Call(const QString &method, const QJsonObject &args) {
 		return QJsonValue();
 	}
 	return object.value(u"result"_q);
+}
+
+bool NetworkDenied(const QString &owner, const QString &link) {
+	return owner.isEmpty()
+		|| owner == u"<unknown>"_q
+		|| Own::PluginNet::HostDenied(
+			SandboxQuery(u"permissions"_q, owner),
+			QUrl::fromUserInput(link).host());
 }
 
 QJsonValue SandboxQuery(
