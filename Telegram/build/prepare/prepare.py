@@ -2118,8 +2118,10 @@ win_mac:
 # revisions ride in the version for that, and the counter in front of them
 # flushes a cache whose generated source the CI prune had already deleted.
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
+# The manifest and the lock file are ours, in prepare/tdesktop_rust: without a
+# lock cargo refuses serde 1.0.229, which wallet-engine pins and crates.io yanked.
 stage('tdesktop_rust', """
-version: 2.""" + tlottieRevision + '.' + walletEngineRevision + """
+version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
@@ -2142,9 +2144,8 @@ win:
     cd tdesktop_rust
     echo pub use ::tlottie;> src\\lib.rs
     echo pub use ::wallet_engine;>> src\\lib.rs
-    cargo add --path ..\\tlottie --features c-api
-    cargo add --path ..\\wallet-engine
-    cargo rustc --lib --release ^
+    copy /Y %ROOT_DIR%\\tdesktop\\Telegram\\build\\prepare\\tdesktop_rust\\Cargo.* .
+    cargo rustc --locked --lib --release ^
         --crate-type staticlib --crate-type cdylib ^
         %RUST_BUILD_STD% ^
         --target %RUST_TARGET% ^
@@ -2171,10 +2172,9 @@ mac:
     cargo new --lib --vcs none tdesktop_rust
     cd tdesktop_rust
     printf 'pub use ::tlottie;\\npub use ::wallet_engine;\\n' > src/lib.rs
-    cargo add --path ../tlottie --features c-api
-    cargo add --path ../wallet-engine
+    cp $ROOT_DIR/tdesktop/Telegram/build/prepare/tdesktop_rust/Cargo.* .
     buildOneArch() {
-        cargo rustc --lib --release \\
+        cargo rustc --locked --lib --release \\
             --crate-type staticlib --crate-type cdylib \\
             --target $1 \\
             --config "profile.release.opt-level='z'" \\
