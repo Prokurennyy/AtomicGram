@@ -1764,6 +1764,8 @@ PRIVATE
     own/own_eco.h
     own/own_eco_platform.h
     own/own_eco_win.cpp
+    own/own_look.cpp
+    own/own_look.h
     own/own_update.cpp
     own/own_update.h
     overview/overview_checkbox.cpp

@@ -752,7 +752,7 @@ void PaintFolderTabsPreview(QPainter &p, QRect frame) {
 }
 
 void PaintStickerPreview(QPainter &p, QRect frame, int value) {
-	static const auto image = QImage(u":/gui/art/mawgram.png"_q);
+	static const auto image = QImage(u":/gui/art/own_logo.png"_q);
 	const auto skip = st::exteraPreviewSkip;
 	const auto side = HistoryView::Sticker::Size().width();
 	const auto bubble = QRectF(

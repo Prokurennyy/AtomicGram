@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/platform/base_platform_info.h"
 #include "lang/lang_keys.h"
 #include "storage/serialize_common.h"
+#include "own/own_look.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "data/data_wall_paper.h"
@@ -311,7 +312,7 @@ style::colorizer ColorizerForTheme(const QString &absolutePath) {
 		schemes,
 		absolutePath,
 		&EmbeddedScheme::path);
-	if (i == end(schemes)) {
+	if (i == end(schemes) || Own::Look::Monochrome(i->path)) {
 		return {};
 	}
 	const auto &settings = Core::App().settings();
@@ -324,7 +325,7 @@ style::colorizer ColorizerForTheme(const QString &absolutePath) {
 	if (const auto accent = colors.get(i->type)) {
 		return ColorizerFrom(*i, *accent);
 	}
-	return ColorizerFrom(*i, style::ColorFromHex("a6979c"));
+	return {};
 }
 
 void Colorize(EmbeddedScheme &scheme, const style::colorizer &colorizer) {
@@ -363,23 +364,23 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
 		},
 		EmbeddedScheme{
 			EmbeddedType::DayBlue,
-			qColor("7ec4ea"),
-			qColor("d7f0ff"),
 			qColor("ffffff"),
-			qColor("d7f0ff"),
-			qColor("ffffff"),
-			name(tr::lng_settings_theme_day),
+			qColor("0a0a0a"),
+			qColor("f0f0f0"),
+			qColor("0a0a0a"),
+			qColor("f0f0f0"),
+			rpl::deferred([] { return rpl::single(Own::Look::WhiteName()); }),
 			":/gui/day-blue.tdesktop-theme",
 			qColor("40a7e3")
 		},
 		EmbeddedScheme{
 			EmbeddedType::Night,
-			qColor("485761"),
-			qColor("5ca7d4"),
-			qColor("6b808d"),
-			qColor("6b808d"),
-			qColor("5ca7d4"),
-			name(tr::lng_settings_theme_tinted),
+			qColor("0a0a0a"),
+			qColor("f2f2f2"),
+			qColor("1a1a1a"),
+			qColor("f2f2f2"),
+			qColor("1a1a1a"),
+			rpl::deferred([] { return rpl::single(Own::Look::BlackName()); }),
 			":/gui/night.tdesktop-theme",
 			qColor("5288c1")
 		},
@@ -403,20 +404,9 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 	};
 	switch (type) {
 	case EmbeddedType::DayBlue:
-		return {
-			qColor("a6979c"),
-			qColor("45bce7"),
-			qColor("52b440"),
-			qColor("d46c99"),
-			qColor("df8a49"),
-			qColor("9978c8"),
-			qColor("c55245"),
-			qColor("687b98"),
-			qColor("dea922"),
-		};
+		return {};
 	case EmbeddedType::Default:
 		return {
-			qColor("a6979c"),
 			qColor("45bce7"),
 			qColor("52b440"),
 			qColor("d46c99"),
@@ -427,20 +417,9 @@ std::vector<QColor> DefaultAccentColors(EmbeddedType type) {
 			qColor("dea922"),
 		};
 	case EmbeddedType::Night:
-		return {
-			qColor("a6979c"),
-			qColor("58bfe8"),
-			qColor("466f42"),
-			qColor("aa6084"),
-			qColor("a46d3c"),
-			qColor("917bbd"),
-			qColor("ab5149"),
-			qColor("697b97"),
-			qColor("9b834b"),
-		};
+		return {};
 	case EmbeddedType::NightGreen:
 		return {
-			qColor("a6979c"),
 			qColor("60a8e7"),
 			qColor("4e9c57"),
 			qColor("ca7896"),

@@ -39,7 +39,7 @@
 namespace Extera::Md3 {
 namespace {
 
-constexpr auto kGoogleSans = "Google Sans";
+constexpr auto kGoogleSans = "Onest"; // Own: the font of our look.
 
 struct PreviewState {
 	bool enabled = true;

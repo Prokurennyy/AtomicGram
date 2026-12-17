@@ -1,24 +1,27 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AtomicGram подбор вида</title>
-<meta name="claude:search" content="Интерактивный макет главного окна AtomicGram, чёрно-белого клиента Telegram для Windows. Можно открывать чаты, писать сообщения, менять тему, пузыри, аватарки, боковую панель, шрифт и иконку, а потом скопировать выбранный вариант. Макет интерфейса мессенджера, конструктор темы, UI mockup.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono&family=Onest:wght@400;500;600&family=Open+Sans:wght@400;500;600&family=Unbounded:wght@600&display=swap">
+<title>AtomicGram новый вид</title>
+<meta name="claude:search" content="Интерактивный макет AtomicGram, чёрного клиента Telegram для Windows в стиле браузера Atom. Четыре экрана: чаты, настройки программы, вход и выбор иконки. Настройки вида меняют окно на лету. Макет интерфейса мессенджера, UI mockup, редизайн.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono&family=Onest:wght@400;500;600&family=Unbounded:wght@600&display=swap">
 <style>
-:root{color-scheme:light dark;--desk:light-dark(#d9d9d9,#242424);--d-ink:light-dark(#000,#fff);--d-mute:light-dark(#4d4d4d,#b5b5b5);--d-line:light-dark(#b3b3b3,#4a4a4a);--d-on:light-dark(#000,#fff);--d-onink:light-dark(#fff,#000)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--desk:#2a2a2a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--desk);color:var(--d-ink);font:16px/1.45 Onest,system-ui,sans-serif}
+body{margin:0;background:radial-gradient(90% 70% at 50% 0,#3b3b3b,#1d1d1d) fixed var(--desk);color:#f2f2f2;font:16px/1.45 Onest,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 :focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-main{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:20px;padding:20px;max-width:1640px;margin:auto;align-items:start}
-</style></head><body><main>
-<style>
-#stage{position:sticky;top:20px;container-type:inline-size}
-#win{--bg:#000;--ink:#fff;--mute:#9c9c9c;--line:#292929;--soft:#151515;--hov:#0f0f0f;--rad:18px;--row:68px;--ava:48px;
-height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-template:34px minmax(0,1fr)/auto 330px minmax(0,1fr) auto;background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;font-size:15px;line-height:1.38;box-shadow:0 24px 60px #0006,0 0 0 1px #8886;transition:background .2s,color .2s}
-#win[data-theme=white]{--bg:#fff;--ink:#000;--mute:#666;--line:#dcdcdc;--soft:#f0f0f0;--hov:#f6f6f6}
+main{max-width:1320px;margin:auto;padding:16px max(16px,2vw) 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font:600 24px/1.1 Unbounded,sans-serif;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:24px;background:var(--well,#0b0b0b);border:1px solid var(--line,#262626)}
+.seg button{min-height:36px;padding:0 14px;border-radius:20px;color:var(--mute,#bdbdbd);font-size:14px;font-weight:500;flex:1 0 auto;text-align:center}
+.seg button[aria-pressed=true]{background:var(--hi,linear-gradient(180deg,#fff,#dcdcdc));color:var(--on,#000);font-weight:600}
+#tabsTop button{min-height:44px;padding:0 18px;font-size:15px;border-radius:22px}
+
+#stage{container-type:inline-size}
+#win{--bg:#0a0a0a;--ink:#f2f2f2;--mute:#9a9a9a;--line:#222;--soft:#1a1a1a;--hov:#131313;--card:#111;--well:#0b0b0b;--hi:linear-gradient(180deg,#fff,#dcdcdc);--on:#0a0a0a;--rad:18px;--row:68px;--ava:48px;
+height:min(780px,calc(100dvh - 150px));min-height:430px;display:grid;grid-template:34px minmax(0,1fr)/auto 330px minmax(0,1fr) auto;background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;font-size:15px;line-height:1.38;box-shadow:0 24px 60px #0006,0 0 0 1px #8886;transition:background .2s,color .2s}
+#win[data-theme=white]{--bg:#fff;--ink:#0a0a0a;--mute:#666;--line:#dedede;--soft:#efefef;--hov:#f6f6f6;--card:#fff;--well:#f2f2f2;--hi:linear-gradient(180deg,#333,#0a0a0a);--on:#fff}
 #win[data-font=golos]{font-family:"Golos Text",sans-serif}#win[data-font=open]{font-family:"Open Sans",sans-serif}
 #win[data-dense=tight]{--row:54px;--ava:38px}#win[data-dense=air]{--row:80px;--ava:54px}
 #win svg{display:block}.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -27,7 +30,7 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 .bar i{width:44px;height:33px;display:grid;place-items:center}.bar i svg{width:11px;height:11px;stroke:currentColor;fill:none}
 #rail{width:64px;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0}
 #rail button{width:48px;min-height:46px;border-radius:calc(var(--rad)*.75);display:grid;place-items:center;gap:2px;color:var(--mute);position:relative;font-size:13px;text-align:center}
-#rail button:hover{color:var(--ink)}#rail button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#rail button:hover{color:var(--ink)}#rail button[aria-pressed=true]{background:var(--hi);color:var(--on)}
 #rail span{display:none}#rail .push{margin-top:auto}
 [data-rail=labels] #rail{width:92px}[data-rail=labels] #rail button{width:82px;min-height:56px;padding:6px 0}[data-rail=labels] #rail span{display:block}
 [data-rail=none] #rail{display:none}#rail{grid-column:1}#list{grid-column:2}#chat{grid-column:3}#info{grid-column:4}#rail,#list,#chat,#info{grid-row:2}
@@ -48,7 +51,7 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 [data-sep=lines] .c{border-bottom:1px solid var(--line)}
 [data-sep=cards] #chats{padding:0 8px 8px;display:flex;flex-direction:column;gap:5px}[data-sep=cards] .c{flex:none;background:var(--soft);border-radius:var(--rad);padding:0 10px}
 .c[aria-current=true]{background:var(--soft)}
-[data-pick=invert] .c[aria-current=true]{background:var(--ink);color:var(--bg)}[data-pick=invert] .c[aria-current=true] :is(p,small){color:inherit;opacity:.72}
+[data-pick=invert] .c[aria-current=true]{background:var(--hi);color:var(--on);margin:0 5px;width:calc(100% - 10px);padding:0 11px 0 7px;border-radius:var(--rad)}[data-pick=invert] .c[aria-current=true] :is(p,small){color:inherit;opacity:.72}
 [data-pick=invert] .c[aria-current=true] .n{background:var(--bg);color:var(--ink)}
 [data-pick=mark] .c[aria-current=true]{box-shadow:inset 3px 0 var(--ink)}
 .a{width:var(--s,var(--ava));height:var(--s,var(--ava));flex:none;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:calc(var(--s,var(--ava))*.37);background:var(--h);color:#fff}
@@ -66,7 +69,7 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 [data-wall=orbit] #msgs{background:var(--orb) center/min(86%,560px) no-repeat}
 .d{align-self:center;color:var(--mute);font-size:13px;padding:8px 12px;margin:6px 0}
 .m{max-width:min(78%,520px);padding:7px 12px 6px;border-radius:var(--rad);background:var(--mb,var(--soft));align-self:flex-start;position:relative;overflow-wrap:anywhere}
-.m.out{align-self:flex-end;--mb:var(--ink);color:var(--bg)}.m.gap{margin-top:9px}
+.m.out{align-self:flex-end;--mb:var(--ink);background:var(--hi);color:var(--on)}.m.gap{margin-top:9px}
 .m time{float:right;font-size:13px;opacity:.62;margin:5px 0 0 12px;line-height:1.2}
 .m .by{font-weight:600;font-size:14px;display:block;color:var(--nc,inherit)}:is([data-ava=gray],[data-ava=line]) .m .by{color:inherit}
 .m blockquote{margin:2px 0 5px;padding:2px 0 2px 9px;border-left:2px solid currentColor;font-size:14px}.m blockquote b{display:block;font-weight:600}
@@ -75,11 +78,11 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 .v{display:flex;align-items:center;gap:10px}.v button{width:38px;height:38px;border-radius:50%;background:currentColor;display:grid;place-items:center;flex:none}.v button svg{width:16px;fill:var(--mb)}
 .v div{display:flex;align-items:center;gap:2px;height:28px}.v i{width:3px;border-radius:2px;background:currentColor}.v i.r{opacity:.35}
 .re{display:inline-flex;gap:5px;margin-top:5px}.re button{border-radius:20px;padding:2px 9px;font-size:14px;box-shadow:inset 0 0 0 1.2px color-mix(in srgb,currentColor 35%,transparent)}.re button[aria-pressed=true]{background:currentColor}.re button[aria-pressed=true] span{color:var(--mb)}
-[data-bub=line] .m{--mb:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}[data-bub=line] .m.out{box-shadow:inset 0 0 0 1.5px var(--ink)}
+[data-bub=line] .m,[data-bub=line] .m.out{background:var(--bg);--mb:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}[data-bub=line] .m.out{box-shadow:inset 0 0 0 1.5px var(--ink)}
 [data-bub=flat] .m{--mb:var(--bg);background:none;color:var(--ink);align-self:stretch;max-width:none;border-radius:0;padding:5px 0 5px 14px;border-left:2px solid var(--line)}[data-bub=flat] .m.out{border-left-color:var(--ink)}[data-bub=flat] .m.pic svg{max-width:420px}
 #say{display:flex;align-items:flex-end;gap:2px;padding:7px 8px;border-top:1px solid var(--line)}
 #say input{flex:1;height:42px;background:none;border:0;outline:0;font-size:16px;padding:0 4px}#say input::placeholder,.find input::placeholder{color:var(--mute);opacity:1}
-#say .go{background:var(--ink);color:var(--bg)}#say .go:hover{background:var(--ink);color:var(--bg)}
+#say .go,#say .go:hover{background:var(--hi);color:var(--on)}
 [data-say=island] #say{border:0;margin:0 clamp(8px,3cqi,40px) 12px;background:var(--soft);border-radius:calc(var(--rad) + 8px);padding:5px 6px}
 #info{width:272px;border-left:1px solid var(--line);overflow-y:auto;padding:22px 18px;text-align:center}#info[hidden]{display:none}
 #info .a{--s:92px;margin:0 auto 12px}#info h2{font-size:18px;font-weight:600;margin:0}#info>p{margin:2px 0 16px;color:var(--mute);font-size:14px}
@@ -87,7 +90,36 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 @container(max-width:1010px){#info{grid-area:auto;position:absolute;right:0;top:91px;bottom:0;background:var(--bg);z-index:2}#win{position:relative}}
 @container(max-width:760px){#win{grid-template-columns:auto 270px minmax(0,1fr) auto}}
 @container(max-width:620px){#win{grid-template-columns:auto minmax(0,1fr)}#chat{display:none}#list{border:0}#win.open #rail,#win.open #list{display:none}#win.open #chat{display:grid;grid-column:1/-1}#back{display:grid;margin-left:-12px}#chat header{padding-left:12px}.bar i:not(:last-child){display:none}#rail{width:56px}[data-rail=labels] #rail{width:84px}}
-</style>
+
+#win.alt{grid-template-columns:auto minmax(0,1fr)}#win.alt :is(#list,#chat,#info){display:none!important}#win.hi :is(#rail){display:none}
+#win.s #rail button[aria-pressed=true]{background:none;color:var(--mute)}#win.s #rail .push{background:var(--hi);color:var(--on)}
+#set,#hello{display:none;grid-row:2}#win.s #set{display:block;grid-column:2/-1}#win.h #hello{display:grid;grid-column:1/-1}
+#set{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:22px 16px 40px}
+#set>div{max-width:600px;margin:auto}
+.hd{display:flex;align-items:center;gap:6px;min-height:44px;margin-bottom:14px}.hd h2{font-size:26px;font-weight:600;letter-spacing:-.3px;margin:0;line-height:1.15}.hd .ib{margin-left:-12px;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff0f;margin-bottom:14px}
+.me{display:flex;align-items:center;gap:16px;padding:20px 22px}.me svg{width:64px;height:64px;flex:none}.me b{display:block;font-size:21px;font-weight:600;line-height:1.2}.me small{color:var(--mute);font-size:14px}.me .pill{margin-left:auto}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:15px 22px;width:100%;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row>span{flex:1 1 220px}.row b{display:block;font-weight:500;font-size:15px}.row small{display:block;color:var(--mute);font-size:13px;margin-top:2px;line-height:1.4}
+button.row{flex-wrap:nowrap}button.row:hover{background:var(--hov)}button.row>span{flex:1}button.row .ic{flex:none;color:var(--mute)}button.row .ic:first-child{color:var(--ink);margin-right:2px}button.row .ic:last-child{width:17px}
+.row .seg{flex:0 1 auto}
+.sw{width:48px;height:28px;border-radius:20px;padding:3px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);flex:none;position:relative}.sw::after{content:"";position:absolute;inset:-9px}
+.sw i{display:block;width:22px;height:22px;border-radius:50%;background:var(--mute);transition:margin .2s}.sw[aria-checked=true]{background:var(--hi);box-shadow:none}.sw[aria-checked=true] i{background:var(--on);margin-left:20px}
+.pill{min-height:40px;padding:0 18px;border-radius:20px;border:1px solid var(--mute);font-size:14px;flex:none}.pill:hover,.pill.pri{background:var(--hi);color:var(--on);border-color:transparent}.pill.pri{font-weight:600}
+.row input[type=range]{width:min(220px,100%);height:36px;accent-color:var(--ink)}
+h3{font-size:14px;font-weight:500;color:var(--mute);margin:20px 22px 8px}
+#hello{place-content:center;justify-items:center;text-align:center;gap:10px;padding:24px}#hello .big{width:132px}#hello h2{font:600 30px/1.1 Unbounded,sans-serif;margin:14px 0 0}#hello p{margin:0 0 14px;color:var(--mute);max-width:340px}#hello .pill{min-height:50px;width:270px;border-radius:26px;font-size:16px;text-align:center}
+#icons{display:none;max-width:860px;margin:auto}#icons.on{display:block}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.pick button{background:#0f0f0f;border:1px solid #333;border-radius:28px;padding:26px 14px 18px;text-align:center;display:grid;justify-items:center;gap:6px;align-content:start}.pick button[aria-pressed=true]{box-shadow:0 0 0 3px #fff}.pick svg{width:min(128px,100%)}.pick b{font-weight:600;margin-top:8px}.pick small{color:#b5b5b5;font-size:14px;line-height:1.35}
+.desk{margin-top:16px;border-radius:20px;height:210px;background:radial-gradient(120% 130% at 70% 120%,#7c93b5,#2c3a55 60%,#1a2233);position:relative;overflow:hidden;display:flex;align-items:flex-end}
+.desk .ds{position:absolute;top:18px;left:18px;display:flex;gap:22px;font-size:13px;text-align:center;text-shadow:0 1px 3px #000}.desk .ds svg{display:block;width:56px;margin:0 auto 5px}
+.desk .tb{width:100%;height:50px;background:#14171ce6;display:flex;align-items:center;justify-content:center;gap:16px}.desk .tb svg{width:28px;display:block}.desk .tb span{padding:7px 8px 4px;border-bottom:3px solid transparent}.desk .tb span:last-child{border-color:#fff;background:#ffffff1c;border-radius:6px 6px 2px 2px}
+.note{color:#b9b9b9;font-size:14px;margin:12px 2px 0}
+@media(max-width:620px){h1{font-size:20px}#tabsTop{width:100%}#tabsTop button{padding:0 6px;font-size:14px}.row{padding:14px 16px}.row .seg{flex:1 1 100%}.row .seg button{padding:0 9px}.pick{grid-template-columns:1fr}.pick button{grid-template-columns:84px 1fr;text-align:left;justify-items:start;padding:14px;column-gap:14px;align-items:center}.pick svg{grid-row:1/3;width:84px}.pick b{margin:0;align-self:end}.pick small{align-self:start}#set{padding:14px 10px 30px}.me{flex-wrap:wrap}.me .pill{margin:0;width:100%;text-align:center}}
+@container(max-width:620px){#win.alt{grid-template-columns:auto minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<div class="top"><h1>AtomicGram, новый вид</h1><div class="seg" id="tabsTop" role="group" aria-label="Экран"><button id="v-chat" data-v="chat">Чаты</button><button id="v-set" data-v="set">Настройки</button><button id="v-hi" data-v="hi">Вход</button><button id="v-ico" data-v="ico">Иконка</button></div></div>
 <section id="stage" aria-label="Макет окна"><div id="win">
 <div class="bar"><span class="logo"></span><b>AtomicGram</b><i><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></i><i><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></i><i><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></i></div>
 <nav id="rail" aria-label="Разделы"></nav>
@@ -95,48 +127,23 @@ height:min(820px,calc(100dvh - 40px));min-height:430px;display:grid;grid-templat
 <div id="chat"><header><button class="ib" id="back" aria-label="К списку"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="who" aria-label="Профиль"></button><button class="ib" aria-label="Профиль" id="prof"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M14.5 5v14"/></svg></button></header>
 <div id="msgs" tabindex="0" aria-label="Переписка"></div>
 <form id="say"><button type="button" class="ib" aria-label="Прикрепить"><svg class="ic" viewBox="0 0 24 24"><path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 01-6.5-6.5l8-8a3 3 0 014.3 4.3l-7.8 7.8a1.5 1.5 0 01-2.1-2.1l7-7"/></svg></button><input id="t" placeholder="Сообщение" aria-label="Сообщение" autocomplete="off"><button class="ib go" aria-label="Отправить"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form></div>
-<aside id="info" hidden></aside>
+<aside id="info" hidden></aside><div id="set"></div><div id="hello"></div>
 </div></section>
-<style>
-#panel h1{font:600 25px/1.1 Unbounded,sans-serif;margin:2px 0 6px}#panel>p{margin:0 0 16px;color:var(--d-mute);font-size:15px}
-#panel fieldset{border:0;border-top:1px solid var(--d-line);margin:0;padding:10px 0 13px}#panel legend{float:left;width:100%;font-weight:600;font-size:15px;margin-bottom:7px}#panel legend+*{clear:both}
-.o{display:flex;flex-wrap:wrap;gap:6px}.o button{min-height:44px;padding:0 13px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--d-line);font-size:15px}.o button:hover{box-shadow:inset 0 0 0 1.5px var(--d-ink)}
-.o button[aria-pressed=true]{background:var(--d-on);color:var(--d-onink);box-shadow:none}
-.o.big button{flex:1;min-height:52px;font-weight:600;text-align:center}.o.ico button{width:76px;height:76px;padding:0;border-radius:20px;background:#000;color:#fff;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #444}.o.ico svg{width:54px}
-.o.ico button[aria-pressed=true]{background:#000;color:#fff;box-shadow:0 0 0 3px var(--desk),0 0 0 6px var(--d-ink)}
-#rad{width:100%;height:44px;margin:0;accent-color:var(--d-ink)}
-#copy{width:100%;min-height:52px;border-radius:14px;background:var(--d-on);color:var(--d-onink);font-weight:600;text-align:center;margin-top:4px}
-#res{width:100%;margin-top:8px;background:none;border:1px solid var(--d-line);border-radius:10px;padding:9px;font:14px/1.45 Onest,sans-serif;color:inherit;resize:vertical;height:104px}
-@media(max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:10px 12px 28px;gap:14px}#stage{top:8px;z-index:5}#win{height:56dvh;min-height:380px}body{overflow-x:clip}#panel{columns:2;column-gap:24px}#panel>*{break-inside:avoid}}
-@media(max-width:620px){#panel{columns:1}}
-</style>
-<section id="panel" aria-label="Настройки вида"><h1>Подбираем вид</h1><p>Чаты открываются, сообщения пишутся. Переписка и имена выдуманы.</p><div id="opts"></div><button id="copy">Скопировать мой вариант</button><textarea id="res" readonly aria-label="Выбранный вариант"></textarea></section>
+<section id="icons" aria-label="Иконка"><div class="pick" id="pick"></div><div class="desk"><div class="ds" id="ds"></div><div class="tb" id="tb"></div></div><p class="note">Слева на панели задач твой Atom, справа AtomicGram. Так видно, не спутаешь ли их.</p></section>
+<p class="note" id="nt">Всё нажимается. Имена и переписка выдуманы.</p>
 </main>
 <script>{
 const $=s=>document.querySelector(s),win=$('#win'),esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 const ic=p=>`<svg class="ic" viewBox="0 0 24 24">${p}</svg>`;
-const E=(a,w)=>`<ellipse cx="32" cy="32" rx="25" ry="9.5" transform="rotate(${a} 32 32)" fill="none" stroke="currentColor" stroke-width="${w}"/>`;
-const LOGO={orbit:`<svg viewBox="0 0 64 64">${E(35,3.4)+E(-35,3.4)}<circle cx="32" cy="32" r="5.6" fill="currentColor"/><circle cx="11.6" cy="23" r="3.6" fill="currentColor"/></svg>`,
-bubble:`<svg viewBox="0 0 64 64"><path d="M32 10c13 0 23 9 23 20.500S45 51 32 51c-3 0-6-.5-8.500-1.400L12 54l3.300-9.600C11.400 40.700 9 35.900 9 30.500 9 19 19 10 32 10z" fill="currentColor"/><g style="color:var(--bg,#000)"><g transform="translate(9.600 9) scale(.7 .67)">${E(35,4)+E(-35,4)}<circle cx="32" cy="32" r="6" fill="currentColor"/></g></g></svg>`,
-plane:`<svg viewBox="0 0 64 64">${E(-35,3.400)}<circle cx="32" cy="32" r="10" fill="currentColor"/><circle cx="52.400" cy="17.700" r="4.500" fill="currentColor"/></svg>`};
-const SET=[
-['preset','С чего начать',{vac:'Вакуум',ink:'Чернила',grid:'Сетка'},'big'],
-['theme','Тема',{black:'Чёрная',white:'Белая'}],
-['bub','Сообщения',{fill:'Заливка',line:'Контур',flat:'Без пузырей'}],
-['ava','Аватарки',{color:'Цветные',gray:'Серые',line:'Контур'}],
-['shape','Форма аватарок',{round:'Круг',soft:'Квадрат'}],
-['pick','Открытый чат',{invert:'Инверсия',mark:'Подложка'}],
-['sep','Список чатов',{none:'Чистый',lines:'Линии',cards:'Карточки'}],
-['rail','Разделы',{icons:'Иконки',labels:'С подписями',none:'Папки сверху'}],
-['dense','Плотность',{tight:'Плотно',mid:'Обычно',air:'Просторно'}],
-['say','Поле ввода',{line:'Во всю ширину',island:'Остров'}],
-['wall','Фон чата',{none:'Чистый',dots:'Точки',orbit:'Орбиты'}],
-['font','Шрифт',{onest:'Onest',golos:'Golos',open:'Open Sans'}],
-['icon','Иконка',{orbit:'Орбиты, как у Atom',bubble:'Атом в сообщении',plane:'Одна орбита'},'ico']];
-const PRE={vac:{theme:'black',bub:'fill',ava:'color',shape:'round',pick:'invert',sep:'none',rail:'icons',dense:'mid',say:'island',wall:'none',font:'onest',icon:'orbit',rad:18},
-ink:{theme:'white',bub:'line',ava:'gray',shape:'round',pick:'mark',sep:'lines',rail:'none',dense:'air',say:'line',wall:'none',font:'golos',icon:'bubble',rad:12},
-grid:{theme:'black',bub:'flat',ava:'line',shape:'soft',pick:'invert',sep:'lines',rail:'icons',dense:'tight',say:'line',wall:'dots',font:'onest',icon:'plane',rad:4}};
-let st={preset:'vac',...PRE.vac};try{const s=JSON.parse(localStorage.getItem('ag-look'));if(s)for(const k in st)if(k in s)st[k]=s[k]}catch{}
+const O=(a,c,w,x=98,y=36)=>`<ellipse cx="128" cy="128" rx="${x}" ry="${y}" transform="rotate(${a} 128 128)" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const atom=c=>O(35,c,13)+O(-35,c,13)+`<circle cx="128" cy="128" r="22" fill="${c}"/><circle cx="48.5" cy="93" r="13" fill="${c}"/>`;
+let gid=0;const plate=(a,b,e,g)=>{const i='p'+gid++;return`<svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="${i}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="256" height="256" rx="58" fill="url(#${i})"/><rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="${e}" stroke-width="3"/>${g}</svg>`};
+const ICON={bubble:()=>plate('#1c1c1c','#050505','#2c2c2c',`<path d="M128 38c55 0 96 36 96 82s-41 82-96 82c-12 0-24-1.800-34-5l-48 21 13-43C42 160 32 141 32 120c0-46 41-82 96-82z" fill="#fff"/><g transform="translate(34.500 26.500) scale(.73)">${O(35,'#0a0a0a',15)+O(-35,'#0a0a0a',15)}<circle cx="128" cy="128" r="25" fill="#0a0a0a"/></g>`),
+white:()=>plate('#ffffff','#dadada','#c4c4c4',atom('#0a0a0a')),
+black:()=>plate('#1c1c1c','#050505','#2c2c2c',atom('#fff'))};
+const IN={bubble:['Атом в сообщении','Чёрная, как Atom, но сразу видно, что это мессенджер'],white:['Белая пара','Тот же знак, только цвета наоборот'],black:['Как у Atom','Один в один, рядом с браузером легко спутать']};
+const D={theme:'black',bub:'fill',ava:'gray',shape:'round',pick:'invert',sep:'none',rail:'icons',dense:'mid',say:'island',wall:'none',font:'onest',icon:'bubble',rad:18};
+let st={...D},view='chat',page='';try{const s=JSON.parse(localStorage.getItem('ag-look2'));if(s)for(const k in st)if(k in s)st[k]=s[k]}catch{}
 const AV={img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4.500L6 20z"/></svg>'};
 const C=[
 {id:1,n:'Ярослав',h:'#3d7be0',g:34,f:'p',s:'в сети',t:'13:52',p:['Имя','@yaroslav_example'],m:[['d','Сегодня'],['i','Ну что там с новым клиентом? Показывай уже','13:40'],['o','Собирается. Пока подбираю, как он будет выглядеть','13:41'],['o','Вот что понял: чем меньше цвета в окне, тем лучше видно людей','13:41',{re:['🔥']}],['pic','Вид с крыши, вчера снял','13:45'],['o','Красиво. И на чёрном фоне фото прям светится','13:46',{q:['Ярослав','Вид с крыши, вчера снял']}],['v','0:14','13:50'],['i','Короче, голосую за чёрную тему','13:52'],['i','И котов не надо','13:52']]},
@@ -167,21 +174,42 @@ $('#tabs').innerHTML=F.map(f=>`<button data-f="${f[0]}" aria-pressed="${f[0]==fo
 function chat(){const c=C.find(c=>c.id==cur);$('.who').innerHTML=ava(c)+`<span><strong>${c.n}</strong><small>${c.s}</small></span>`;
 $('#msgs').innerHTML=c.m.map(msg).join('');$('#msgs').scrollTop=1e6;
 $('#info').innerHTML=ava(c)+`<h2>${c.n}</h2><p>${c.s}</p><dl><div><dt>${c.p[0]}</dt><dd>${c.p[1]}</dd></div><div><dt>Уведомления</dt><dd>${c.q?'Выключены':'Включены'}</dd></div><div><dt>Медиа</dt><dd>${c.id==1?'1 фото, 1 голосовое':'Пока нет'}</dd></div></dl>`}
-function look(){for(const k in st)if(k!='rad'&&k!='preset')win.dataset[k]=st[k];win.style.setProperty('--rad',st.rad+'px');$('.logo').innerHTML=LOGO[st.icon];
-const ink=st.theme=='black'?'%232b2b2b':'%23dedede';win.style.setProperty('--orb',`url("data:image/svg+xml,${`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='${ink}' stroke-width='.35'><ellipse cx='32' cy='32' rx='29' ry='11' transform='rotate(35 32 32)'/><ellipse cx='32' cy='32' rx='29' ry='11' transform='rotate(-35 32 32)'/></svg>`.replace(/</g,'%3C').replace(/>/g,'%3E')}")`);
-$('#opts').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',st[b.dataset.k]==b.dataset.v));$('#rad').value=st.rad;$('#radv').textContent=st.rad;
-$('#res').value='AtomicGram, мой вид. '+SET.slice(1).map(s=>s[1]+': '+s[2][st[s[0]]].toLowerCase()).join('; ')+'; Скругление: '+st.rad+'.';
-try{localStorage.setItem('ag-look',JSON.stringify(st))}catch{}}
-const seg=([k,n,o,cl])=>`<fieldset><legend>${n}</legend><div class="o ${cl||''}">${Object.entries(o).map(([v,l])=>`<button type="button" id="o-${k}-${v}" data-k="${k}" data-v="${v}" ${k=='icon'?`aria-label="${l}" title="${l}"`:''}>${k=='icon'?LOGO[v]:l}</button>`).join('')}</div></fieldset>`;
-$('#opts').innerHTML=SET.slice(0,5).map(seg).join('')+`<fieldset><legend>Скругление: <span id="radv"></span></legend><input type="range" id="rad" min="0" max="24" aria-label="Скругление"></fieldset>`+SET.slice(5).map(seg).join('');
-$('#opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{k,v}=b.dataset;if(k=='preset')st={preset:v,...PRE[v]};else{st[k]=v;st.preset=''}look()};
-$('#rad').oninput=e=>{st.rad=+e.target.value;st.preset='';look()};
+
+const ch=ic('<path d="M9 5l7 7-7 7"/>');
+const P={
+look:['Вид','Тема, сообщения, аватарки, панель','<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17a8.500 8.500 0 000-17z" fill="currentColor"/>',[['',[
+['Тема','','g','theme',{black:'Чёрная',white:'Белая'}],['Сообщения','','g','bub',{fill:'Заливка',line:'Контур',flat:'Без пузырей'}],['Скругление','','r'],['Аватарки без фото','','g','ava',{gray:'Серые',color:'Цветные',line:'Контур'}],['Форма аватарок','','g','shape',{round:'Круг',soft:'Квадрат'}]]],
+['Окно',[['Боковая панель','','g','rail',{icons:'Иконки',labels:'С подписями',none:'Папки сверху'}],['Открытый чат','','g','pick',{invert:'Белый',mark:'Подложка'}],['Список чатов','','g','sep',{none:'Чистый',lines:'Линии',cards:'Карточки'}],['Плотность','','g','dense',{tight:'Плотно',mid:'Обычно',air:'Просторно'}],['Поле ввода','','g','say',{island:'Остров',line:'Во всю ширину'}],['Фон чата','','g','wall',{none:'Чистый',dots:'Точки',orbit:'Орбиты'}],['Шрифт','','g','font',{onest:'Onest',golos:'Golos'}]]]]],
+chats:['Чаты','Жесты, стикеры, меню сообщений','<path d="M4 5.500h16v11H9.500L5.500 20v-3.500H4z"/>',[['Сообщения',[['Секунды во времени','','s',0],['Счётчик символов','','s',1],['Точные числа вместо «1,2К»','','s',0],['Прятать реакции в каналах','','s',0]]],['Жесты',[['Двойной клик по сообщению','','g','dbl',{a:'Ответить',b:'Реакция',c:'Ничего'}]]],['Медиа',[['Ставить музыку на паузу при видео','','s',1],['Отправлять фото в HD','','s',0]]]]],
+tr:['Перевод','Кнопка перевода, языки','<path d="M3.500 6h10M8.500 3.500V6M5.500 6c.5 4 3.500 7 7 8M11.500 6c-.5 4-3.500 7-7 8M12.500 20l4-10 4 10M14 17h5"/>',[['',[['Кнопка «Перевести»','Под чужими сообщениями','s',1],['Переводить чаты целиком','','s',0]]]]],
+priv:['Приватность','Номер телефона, защита от вставки','<rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 018 0v2.500"/>',[['',[['Скрыть мой номер','Чтобы не светить его на экране','s',1],['Защита от снимков экрана','Окно не видно в записи и на скриншотах','s',0],['Спрашивать при вставке ключей и паролей','','s',1],['Показывать настоящий адрес ссылки','','s',1]]]]],
+net:['Сеть','Прокси, скорость загрузки, папка','<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',[['',[['Прокси через WebSocket','Если Telegram плохо открывается','s',0],['Ускорение загрузки','','g','spd',{a:'Выкл',b:'Быстро',c:'Максимум'}],['Папка для файлов','Загрузки','b','Выбрать']]]]],
+eco:['Экономия','Память, процессор, работа в фоне','<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',[['',[['Профиль','Слабый ПК: 2 ядра и 4 ГБ памяти','g','eco',{a:'Слабый ПК',b:'Обычный',c:'Всё включено'}],['Тихая работа в фоне','Свёрнутое окно почти не тратит процессор','s',1],['Освобождать память','Когда окно долго не открывали','s',1],['Анимации','','s',0]]]]],
+plug:['Плагины','Выключены','<path d="M9 4v4M15 4v4M6.500 8h11v4a5.500 5.500 0 01-11 0zM12 17.500V21"/>',[['',[['Плагины','Работают внутри программы и видят твои чаты. Ставь только те, которым доверяешь','s',0],['Разрешать неизвестные источники','','s',0]]]]],
+upd:['Обновления','Версия, копия настроек','<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>',[['',[['AtomicGram 0.1.1 alpha','Проверяется раз в 6 часов','b','Проверить'],['Автообновление','','g','up',{a:'Скачать и поставить',b:'Только скачать',c:'Выкл'}]]],['Настройки программы',[['Сохранить в файл','Без паролей и ключей','b','Сохранить'],['Загрузить из файла','','b','Загрузить'],['Сбросить всё','','b','Сбросить']]]]]};
+const loc={dbl:'a',spd:'b',eco:'a',up:'b'};
+const val=k=>k in st?st[k]:loc[k];
+const row=([t,h,k,a,o])=>`<div class="row"><span><b>${t}${k=='r'?': '+st.rad:''}</b>${h?`<small>${h}</small>`:''}</span>${k=='g'?`<div class="seg" role="group" aria-label="${t}">${Object.entries(o).map(([v,l])=>`<button id="s-${a}-${v}" data-k="${a}" data-o="${v}" aria-pressed="${val(a)==v}">${l}</button>`).join('')}</div>`:k=='s'?`<button class="sw" role="switch" aria-checked="${!!a}" aria-label="${t}"><i></i></button>`:k=='r'?`<input type="range" id="rad" min="0" max="24" value="${st.rad}" aria-label="Скругление">`:`<button class="pill">${a}</button>`}</div>`;
+function sets(){const p=P[page];$('#set').innerHTML='<div>'+(p?`<div class="hd"><button class="ib" data-p="" aria-label="Назад">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><h2>${p[0]}</h2></div>`+p[3].map(([h,r])=>(h?`<h3>${h}</h3>`:'')+`<div class="card">${r.map(row).join('')}</div>`).join('')
+:`<div class="hd"><h2>Настройки</h2></div><div class="card"><div class="me">${ICON[st.icon]()}<div><b>AtomicGram</b><small>0.1.1 alpha, последняя версия</small></div><button class="pill" data-p="upd">Что нового</button></div></div><div class="card">${Object.entries(P).map(([k,p])=>`<button class="row" data-p="${k}">${ic(p[2])}<span><b>${p[0]}</b><small>${p[1]}</small></span>${ch}</button>`).join('')}</div>`)+'</div>'}
+function look(){for(const k in st)if(k!='rad')win.dataset[k]=st[k];win.style.setProperty('--rad',st.rad+'px');$('.logo').innerHTML=ICON[st.icon]();
+const ink=st.theme=='black'?'%23262626':'%23dedede';win.style.setProperty('--orb',`url("data:image/svg+xml,${`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='${ink}' stroke-width='.35'><ellipse cx='32' cy='32' rx='29' ry='11' transform='rotate(35 32 32)'/><ellipse cx='32' cy='32' rx='29' ry='11' transform='rotate(-35 32 32)'/></svg>`.replace(/</g,'%3C').replace(/>/g,'%3E')}")`);
+$('#pick').innerHTML=Object.keys(ICON).map(k=>`<button id="i-${k}" data-i="${k}" aria-pressed="${st.icon==k}">${ICON[k]()}<b>${IN[k][0]}</b><small>${IN[k][1]}</small></button>`).join('');
+$('#ds').innerHTML=`<div>${ICON.black()}Atom</div><div>${ICON[st.icon]()}AtomicGram</div>`;$('#tb').innerHTML=`<span>${ICON.black()}</span><span>${ICON[st.icon]()}</span>`;
+$('#hello').innerHTML=`<div class="big">${ICON[st.icon]()}</div><h2>AtomicGram</h2><p>Неофициальный клиент Telegram.</p><button class="pill pri" data-v="chat">Войти по QR-коду</button><button class="pill" data-v="chat">Войти по номеру</button>`;
+try{localStorage.setItem('ag-look2',JSON.stringify(st))}catch{}}
+function show(v){view=v;const i=v=='ico';$('#stage').hidden=i;$('#nt').hidden=i;$('#icons').classList.toggle('on',i);win.classList.toggle('alt',v=='set'||v=='hi');win.classList.toggle('s',v=='set');win.classList.toggle('h',v=='hi');win.classList.toggle('hi',v=='hi');
+$('#tabsTop').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==v));if(v=='set')sets();if(v=='chat'){list();chat()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.v){page='';show(d.v)}else if(d.i){st.icon=d.i;look();$('#i-'+d.i).focus()}else if('p'in d){page=d.p;sets();$('#set').scrollTop=0}
+else if(d.k){if(d.k in st)st[d.k]=d.o;else loc[d.k]=d.o;look();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b))}
+else if(b.role=='switch'||b.classList.contains('sw'))b.setAttribute('aria-checked',b.getAttribute('aria-checked')!='true')});
+$('#set').addEventListener('input',e=>{if(e.target.id!='rad')return;st.rad=+e.target.value;look();e.target.closest('.row').querySelector('b').textContent='Скругление: '+st.rad});
 $('#chats').onclick=e=>{const b=e.target.closest('.c');if(!b)return;cur=+b.dataset.id;delete C.find(c=>c.id==cur).u;win.classList.add('open');list();chat()};
-for(const s of['#rail','#tabs'])$(s).onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(f){fold=f;list()}else if(e.target.closest('.push'))$('#panel').scrollIntoView({behavior:'smooth'})};
+for(const s of['#rail','#tabs'])$(s).onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(f){fold=f;page='';show('chat')}else if(e.target.closest('.push')){page='';win.classList.remove('open');show('set')}};
 $('#q').oninput=list;$('#back').onclick=()=>win.classList.remove('open');
 $('#prof').onclick=$('.who').onclick=()=>{$('#info').hidden=!$('#info').hidden};
 $('#msgs').onclick=e=>{const b=e.target.closest('.re button');if(!b)return;const on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);b.querySelector('b').textContent=on?2:1};
 $('#say').onsubmit=e=>{e.preventDefault();const x=$('#t').value.trim();if(!x)return;const d=new Date(),t=String(d.getHours()).padStart(2,0)+':'+String(d.getMinutes()).padStart(2,0),c=C.find(c=>c.id==cur);c.m.push(['o',x,t]);c.t=t;$('#t').value='';list();chat()};
-$('#copy').onclick=async()=>{let ok=1;try{await navigator.clipboard.writeText($('#res').value)}catch{ok=0;$('#res').select()}$('#copy').textContent=ok?'Скопировано, вставь мне в чат':'Выдели текст ниже и скопируй';setTimeout(()=>$('#copy').textContent='Скопировать мой вариант',3000)};
-list();chat();look();document.fonts?.ready.then(()=>$('#msgs').scrollTop=1e6);
+look();show('chat');document.fonts?.ready.then(()=>$('#msgs').scrollTop=1e6);
 }</script></body></html>

@@ -1,3 +1,4 @@
+#include "own/own_look.h"
 #include "extera/exd_message_shot.h"
 
 #include "core/file_utilities.h"
@@ -147,9 +148,9 @@ struct ShotState {
 		}
 		const auto name = [&] {
 			switch (scheme.type) {
-			case EmbeddedType::DayBlue: return tr::lng_settings_theme_day(tr::now);
+			case EmbeddedType::DayBlue: return Own::Look::WhiteName();
 			case EmbeddedType::Default: return tr::lng_settings_theme_classic(tr::now);
-			case EmbeddedType::Night: return tr::lng_settings_theme_tinted(tr::now);
+			case EmbeddedType::Night: return Own::Look::BlackName();
 			case EmbeddedType::NightGreen: return tr::lng_settings_theme_night(tr::now);
 			}
 			return QString();

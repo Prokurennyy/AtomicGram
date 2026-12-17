@@ -44,6 +44,7 @@ const QJsonObject &Defaults() {
 	static const auto result = QJsonObject{
 		// Monochrome base: no glass, no wallpaper motion, neutral accent.
 		{ QStringLiteral("maw_glass"), false },
+		{ QStringLiteral("maw_base_md3"), true },
 		{ QStringLiteral("maw_glass_unified_bg"), false },
 		{ QStringLiteral("maw_accent_color"), QStringLiteral("#8C8C8C") },
 		{ QStringLiteral("maw_opt_static_md3e"), true },
@@ -59,6 +60,7 @@ const QJsonObject &Defaults() {
 		{ QStringLiteral("maw_typing_anim"), false },
 		{ QStringLiteral("maw_typing_smooth_caret"), false },
 		{ QStringLiteral("maw_onboarding_done"), true },
+		{ QStringLiteral("md3_intro_shown"), true },
 		// Less clutter.
 		{ QStringLiteral("maw_lite_hide_wallet"), true },
 		{ QStringLiteral("maw_lite_hide_stars"), true },

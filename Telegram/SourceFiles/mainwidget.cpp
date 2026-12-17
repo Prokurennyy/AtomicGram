@@ -492,7 +492,7 @@ MainWidget::MainWidget(
 		splash->raise();
 		const auto st = splash->lifetime().make_state<SplashState>();
 		st->started = 0; // Set on first visible paint so startup init doesn't eat splash time.
-		st->logo = QImage(u":/gui/art/mawgram.png"_q);
+		st->logo = QImage(u":/gui/art/own_logo.png"_q);
 		if (st->logo.isNull()) {
 			st->logo = QImage(u":/gui/art/logo_256.png"_q);
 		}

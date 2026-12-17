@@ -21,6 +21,8 @@ introCoverIcon: icon {
 	{ "intro_plane_outer", introCoverPlaneOuter },
 	{ "intro_plane_top", introCoverPlaneTop },
 };
+introCoverLogoSize: 104px;
+introCoverLogoTop: 14px;
 introCoverIconLeft: 50px;
 introCoverIconTop: 46px;
 

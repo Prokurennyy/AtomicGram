@@ -64,7 +64,7 @@ overviewVideoBg: imageBg;
 overviewFileThumbBg: imageBg;
 overviewFileExtPadding: 5px;
 overviewFileExtTop: 24px;
-overviewFileExtFg: windowFgActive;
+overviewFileExtFg: mediaviewFileExtFg;
 overviewFileExtFont: font(18px semibold);
 
 overviewVoicePause: icon {{ "player/playlist_pause", historyFileInIconFg }};
@@ -122,7 +122,7 @@ overviewFileLayout: OverviewFileLayout {
 }
 
 linksMaxWidth: 520px;
-linksLetterFg: windowFgActive;
+linksLetterFg: mediaviewFileExtFg;
 linksLetterFont: font(24px);
 linksMargin: margins(0px, 7px, 0px, 5px);
 linksTextFg: windowFg;

@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum_topic.h"
 #include "ui/emoji_config.h"
 #include "extera/extera_update.h"
+#include "own/own_look.h"
 #include "own/own_budget.h"
 #include "own/own_eco.h"
 #include "own/own_identity.h"
@@ -842,6 +843,7 @@ void Application::startDomain() {
 void Application::startSettingsAndBackground() {
 	Local::rewriteSettingsIfNeeded();
 	Window::Theme::Background()->start();
+	Own::Look::ApplyOnFirstStart();
 	checkSystemDarkMode();
 	Ui::SetScreenReaderModeDisabled(
 		settings().readPref<bool>(kScreenReaderModeDisabledKey));

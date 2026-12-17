@@ -4,6 +4,7 @@
 #include "core/application.h"
 #include "lang/lang_keys.h"
 #include "main/main_domain.h"
+#include "own/own_look.h"
 #include "tray.h"
 #include "ui/painter.h"
 #include "window/main_window.h"
@@ -142,28 +143,16 @@ void UpdatePinned(const QString &icon) {
 std::vector<Variant> Variants() {
 	return {
 		{ QString(), QColor(233, 89, 51), QColor(251, 123, 119), Qt::white },
-		{ u"cat"_q, {}, {}, {}, u":/gui/art/app_icons/cat.png"_q },
-		{ u"pixel"_q, {}, {}, {}, u":/gui/art/app_icons/pixel.png"_q },
-		{ u"sketch"_q, {}, {}, {}, u":/gui/art/app_icons/sketch.png"_q },
-		{ u"gloss"_q, {}, {}, {}, u":/gui/art/app_icons/gloss.png"_q },
-		{ u"plush"_q, {}, {}, {}, u":/gui/art/app_icons/plush.png"_q },
-		{ u"sage"_q, {}, {}, {}, u":/gui/art/app_icons/sage.png"_q },
+		{ u"white"_q, {}, {}, {}, u":/gui/art/app_icons/white.png"_q },
+		{ u"black"_q, {}, {}, {}, u":/gui/art/app_icons/black.png"_q },
 	};
 }
 
 QString Title(const Variant &variant) {
-	if (variant.id == u"cat"_q) {
-		return tr::lng_exd_app_icon_cat(tr::now);
-	} else if (variant.id == u"pixel"_q) {
-		return tr::lng_exd_app_icon_pixel(tr::now);
-	} else if (variant.id == u"sketch"_q) {
-		return tr::lng_exd_app_icon_sketch(tr::now);
-	} else if (variant.id == u"gloss"_q) {
-		return tr::lng_exd_app_icon_gloss(tr::now);
-	} else if (variant.id == u"plush"_q) {
-		return tr::lng_exd_app_icon_plush(tr::now);
-	} else if (variant.id == u"sage"_q) {
-		return tr::lng_exd_app_icon_sage(tr::now);
+	if (variant.id == u"white"_q) {
+		return Own::Look::WhiteName();
+	} else if (variant.id == u"black"_q) {
+		return u"Atom"_q;
 	}
 	return tr::lng_extera_app_icon_default(tr::now);
 }

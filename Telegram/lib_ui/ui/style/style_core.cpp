@@ -151,6 +151,34 @@ Md3Palette ComputeMd3Palette(const QColor &seed, bool dark) {
 	}
 	float h = 0.f, s = 0.f, l = 0.f, a = 1.f;
 	validSeed.getHslF(&h, &s, &l, &a);
+	if (s < 0.02f) {
+		// Own: a grey seed was painted violet. It gives the same greys as the
+		// themes from tools/own/look.py.
+		const auto grey = [&](int onDark, int onLight, int alpha = 255) {
+			const auto v = dark ? onDark : onLight;
+			return QColor(v, v, v, alpha);
+		};
+		slot.palette = Md3Palette{
+			.surface = grey(0x0A, 0xFF),
+			.surfaceContainerLow = grey(0x11, 0xFF),
+			.surfaceContainer = grey(0x16, 0xF6),
+			.surfaceContainerHigh = grey(0x1A, 0xF0),
+			.surfaceContainerHighest = grey(0x2A, 0xDE),
+			.primary = grey(0xF2, 0x0A),
+			.onPrimary = grey(0x0A, 0xFF),
+			.primaryContainer = grey(0x2A, 0xE4),
+			.onPrimaryContainer = grey(0xF2, 0x0A),
+			.secondary = grey(0xC8, 0x33),
+			.secondaryContainer = grey(0x22, 0xEA),
+			.tertiary = grey(0xB4, 0x44),
+			.tertiaryContainer = grey(0x26, 0xE6),
+			.outline = grey(0x6E, 0x86),
+			.outlineVariant = grey(0xFF, 0x00, 0x2A),
+		};
+		slot.rgba = seedRgba;
+		slot.valid = true;
+		return slot.palette;
+	}
 	if (h < 0.f) {
 		h = 0.76f;
 	}
