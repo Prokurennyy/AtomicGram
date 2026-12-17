@@ -40,7 +40,7 @@ public class UpdateLayout extends IUpdateLayout {
         if (ApplicationLoader.applicationLoaderInstance.isDownloadingUpdate()) {
             final float progress = ApplicationLoader.applicationLoaderInstance.getDownloadingUpdateProgress();
             updateLayoutIcon.setProgress(progress, true);
-            updateTextView.setText(LocaleController.formatString(R.string.AppUpdateDownloading, (int) (progress * 100)));
+            updateTextView.setText(LocaleController.formatString(R.string.AppUpdateDownloading, (int) (progress * 100)), false); // Own: the numbers ran over each other
             updateLayout.invalidate();
         }
     }
@@ -82,13 +82,12 @@ public class UpdateLayout extends IUpdateLayout {
         };
         updateTextView.setTextSize(dp(15));
         updateTextView.setTypeface(AndroidUtilities.bold());
-        updateTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         updateTextView.setGravity(Gravity.CENTER);
         updateLayout.addView(updateTextView, LayoutHelper.createFrameMatchParent());
         updateTextView.setText(LocaleController.getString(R.string.AppUpdateBeta), false);
 
         updateLayoutIcon = new RadialProgress2(updateTextView);
-        updateLayoutIcon.setColors(Theme.getColor(Theme.key_featuredStickers_buttonText), Theme.getColor(Theme.key_featuredStickers_buttonText), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButton));
+        updateColors();
         updateLayoutIcon.setProgressRect(0, 0, dp(22), dp(22));
         updateLayoutIcon.setCircleRadius(dp(11));
         updateLayoutIcon.setAsMini();
@@ -100,6 +99,7 @@ public class UpdateLayout extends IUpdateLayout {
         }
         if (ApplicationLoader.applicationLoaderInstance.getUpdate() != null) {
             createUpdateUI(currentAccount);
+            updateColors();
             File file = ApplicationLoader.applicationLoaderInstance.getDownloadedUpdateFile();
             if (file != null && file.exists()) {
                 updateLayoutIcon.setIcon(MediaActionDrawable.ICON_UPDATE, true, animated);
@@ -142,6 +142,13 @@ public class UpdateLayout extends IUpdateLayout {
                 updateLayout.setVisibility(View.INVISIBLE);
             }
         }
+    }
+
+    /** Own: also after a change of the theme. */
+    private void updateColors() {
+        final int sign = app.atomicgram.core.OwnGlass.updateSign(), bar = app.atomicgram.core.OwnGlass.updateBar();
+        updateTextView.setTextColor(sign);
+        updateLayoutIcon.setColors(sign, sign, bar, bar);
     }
 
     private void setUpdateText(String text, boolean animate) {

@@ -81,7 +81,7 @@ public class UpdateLayoutWrapper extends ViewGroup {
         final int navigationHeight = getPaddingBottom();
         final float alpha = AndroidUtilities.getNavigationBarThirdButtonsFactor(0.1f, 0.75f, navigationHeight);
 
-        final int backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int backgroundColor = app.atomicgram.core.OwnGlass.updateBar(); // Own
         final int navigationColor = ColorUtils.compositeColors(Theme.multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite), alpha), backgroundColor);
 
 
@@ -90,6 +90,13 @@ public class UpdateLayoutWrapper extends ViewGroup {
 
         paint.setColor(navigationColor);
         canvas.drawRect(0, getMeasuredHeight() - navigationHeight, getMeasuredWidth(), getMeasuredHeight(), paint);
+
+        if (app.atomicgram.core.OwnGlass.active() && getMeasuredHeight() > 0) { // Own: one dark panel down to the edge, light on its top
+            paint.setColor(backgroundColor);
+            canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
+            paint.setColor(0x40FFFFFF);
+            canvas.drawRect(0, 0, getMeasuredWidth(), Math.max(1, dp(0.66f)), paint);
+        }
 
         super.dispatchDraw(canvas);
     }

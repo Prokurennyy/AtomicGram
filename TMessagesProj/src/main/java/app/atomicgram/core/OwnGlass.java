@@ -78,6 +78,15 @@ public final class OwnGlass {
         return active() ? 0xFF4A4A4A : color;
     }
 
+    /** The bar of an update at the bottom: a dark panel, a white one is too loud next to the glass. */
+    public static int updateBar() {
+        return active() ? 0xFF1C1C1C : Theme.getColor(Theme.key_featuredStickers_addButton);
+    }
+
+    public static int updateSign() {
+        return active() ? 0xFFF2F2F2 : Theme.getColor(Theme.key_featuredStickers_buttonText);
+    }
+
     /** Coloured plates of the settings, the sign on them is white. */
     public static int icon(int color, boolean top) {
         if (OwnMaterial.active()) { // one tone, one of the three accents
