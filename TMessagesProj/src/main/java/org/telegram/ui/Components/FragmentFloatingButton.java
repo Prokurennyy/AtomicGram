@@ -210,7 +210,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                setBackground(themedBackground = app.atomicgram.core.OwnMaterial.active() ? Theme.createSimpleSelectorRoundRectDrawable(dp(16), color, pressedColor) : Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
             }
         }
     }

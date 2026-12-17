@@ -700,6 +700,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
+        if (recyclerView == parent) app.atomicgram.core.OwnMaterial.gaps(canvas, parent, isSectionView); // Own
         if (recyclerView != parent || radius <= 0.0f || hasOwnCorners()) return;
         updateBackgroundColor();
         ensureBitmaps();

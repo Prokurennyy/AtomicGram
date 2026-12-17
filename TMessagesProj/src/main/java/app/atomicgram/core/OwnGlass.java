@@ -1,5 +1,6 @@
 package app.atomicgram.core;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -20,6 +21,7 @@ import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 
@@ -52,6 +54,9 @@ public final class OwnGlass {
 
     /** Telegram's panels are 85% opaque and hide the lens: ours let more through, the text on them stays readable. */
     public static int panel(int color) {
+        if (OwnMaterial.active()) {
+            return OwnMaterial.panel(color);
+        }
         final int alpha = Color.alpha(color);
         if (alpha < 0x99 || alpha == 0xFF || !active() || !SharedConfig.chatBlurEnabled()) {
             return color;
@@ -61,11 +66,11 @@ public final class OwnGlass {
 
     /** The light on the edge, only where a panel has an edge. */
     public static int edgeTop(int color) {
-        return Color.alpha(color) != 0 && active() ? 0x73FFFFFF : color;
+        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x73FFFFFF : color;
     }
 
     public static int edgeBottom(int color) {
-        return Color.alpha(color) != 0 && active() ? 0x30FFFFFF : color;
+        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x30FFFFFF : color;
     }
 
     /** Circles with a white sign on them: the white of our buttons would hide it. */
@@ -75,6 +80,10 @@ public final class OwnGlass {
 
     /** Coloured plates of the settings, the sign on them is white. */
     public static int icon(int color, boolean top) {
+        if (OwnMaterial.active()) { // one tone, one of the three accents
+            final int[] keys = {Theme.key_chat_messagePanelSend, Theme.key_avatar_backgroundBlue, Theme.key_avatar_backgroundViolet};
+            return Theme.getColor(keys[((color >> 18) & 0x3F) % 3]);
+        }
         return active() ? top ? 0xFF3E3E3E : 0xFF272727 : color;
     }
 
@@ -199,18 +208,36 @@ public final class OwnGlass {
             Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE;
             Theme.saveAutoNightThemeConfig();
             Theme.setCurrentNightTheme(theme);
+            remember(null, theme);
         }
         return theme;
     }
 
-    /** Telegram as it comes: light or dark with the system. */
+    /** So that the choice outlives the app, also for the buttons "day" and "night" of Telegram. */
+    private static void remember(Theme.ThemeInfo day, Theme.ThemeInfo night) {
+        MessagesController.getGlobalMainSettings().edit().putString("nighttheme", night.getKey()).apply();
+        final SharedPreferences.Editor config = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Context.MODE_PRIVATE).edit();
+        config.putString("lastDarkTheme", night.getKey()).putString("lastDarkCustomTheme", night.getKey()).remove("lastDarkCustomThemeAccentId");
+        if (day != null) {
+            config.putString("lastDayTheme", day.getKey());
+        }
+        config.apply();
+    }
+
+    /** Telegram as it comes. */
     public static Theme.ThemeInfo turnOff() {
-        final Theme.ThemeInfo night = Theme.getTheme("Dark Blue");
+        return follow(Theme.getTheme("Blue"), Theme.getTheme("Dark Blue"));
+    }
+
+    /** Light or dark with the system, the returned one has to be applied now. */
+    static Theme.ThemeInfo follow(Theme.ThemeInfo day, Theme.ThemeInfo night) {
+        final int mode = ApplicationLoader.applicationContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        Theme.setCurrentDayTheme(day);
         Theme.setCurrentNightTheme(night);
+        remember(day, night);
         Theme.selectedAutoNightType = Build.VERSION.SDK_INT >= 29 ? Theme.AUTO_NIGHT_TYPE_SYSTEM : Theme.AUTO_NIGHT_TYPE_NONE;
         Theme.saveAutoNightThemeConfig();
-        final int mode = ApplicationLoader.applicationContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return mode == Configuration.UI_MODE_NIGHT_YES ? night : Theme.getTheme("Blue");
+        return mode == Configuration.UI_MODE_NIGHT_YES ? night : day;
     }
 
     /** Glass is seen only over something, plain black would hide it. */

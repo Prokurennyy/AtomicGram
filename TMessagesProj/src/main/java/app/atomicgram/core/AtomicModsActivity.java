@@ -18,7 +18,7 @@ public class AtomicModsActivity extends UniversalFragment {
 
     public static final String TITLE = "Atomic Mods";
 
-    private static final int STOCK = 1, GLASS = 2;
+    private static final int STOCK = 1, GLASS = 2, MATERIAL = 3;
 
     @Override
     protected CharSequence getTitle() {
@@ -27,21 +27,26 @@ public class AtomicModsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        final boolean glass = OwnGlass.active();
+        final int now = current();
         items.add(UItem.asHeader(LocaleController.getString(R.string.OwnModsLook)));
-        items.add(UItem.asRadio(GLASS, "Liquid Glass").setChecked(glass));
-        items.add(UItem.asRadio(STOCK, LocaleController.getString(R.string.OwnModsStock)).setChecked(!glass));
+        items.add(UItem.asRadio(GLASS, "Liquid Glass").setChecked(now == GLASS));
+        items.add(UItem.asRadio(MATERIAL, "Material 3").setChecked(now == MATERIAL));
+        items.add(UItem.asRadio(STOCK, LocaleController.getString(R.string.OwnModsStock)).setChecked(now == STOCK));
         items.add(UItem.asShadow(LocaleController.getString(R.string.OwnModsLookInfo)));
+    }
+
+    private static int current() {
+        return OwnGlass.active() ? GLASS : OwnMaterial.active() ? MATERIAL : STOCK;
     }
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id != STOCK && item.id != GLASS || (item.id == GLASS) == OwnGlass.active()) {
+        if (item.id < STOCK || item.id > MATERIAL || item.id == current()) {
             return;
         }
-        final Theme.ThemeInfo theme = item.id == GLASS ? OwnGlass.turnOn() : OwnGlass.turnOff();
+        final Theme.ThemeInfo theme = item.id == GLASS ? OwnGlass.turnOn() : item.id == MATERIAL ? OwnMaterial.turnOn() : OwnGlass.turnOff();
         if (theme != null) {
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, theme, false, null, -1);
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, theme, theme == Theme.getCurrentNightTheme() && item.id != GLASS, null, -1);
         }
         AndroidUtilities.runOnUIThread(() -> {
             if (listView != null) {

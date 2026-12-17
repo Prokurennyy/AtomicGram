@@ -12178,6 +12178,6 @@
     <string name="OwnAppIconGlass">Glass</string>
     <string name="OwnModsLook">Interface</string>
     <string name="OwnModsStock">Telegram</string>
-    <string name="OwnModsLookInfo">Liquid Glass is the look of AtomicGram. Telegram brings the usual interface back, with its light and dark themes. Material You is being made.</string>
+    <string name="OwnModsLookInfo">Liquid Glass is the look of AtomicGram. Telegram brings the usual interface back, with its light and dark themes. Material 3 takes the colours of your wallpaper.</string>
     <string name="OwnModsInfo">Look of the app</string>
 </resources>

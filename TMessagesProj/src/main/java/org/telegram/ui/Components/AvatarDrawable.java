@@ -647,7 +647,9 @@ public class AvatarDrawable extends Drawable {
                 canvas.save();
                 canvas.rotate(-45, size / 2.0f, size / 2.0f);
             }
-            if (roundRadius > 0) {
+            if ((roundRadius <= 0 || roundRadius >= size / 2) && avatarType == AVATAR_TYPE_NORMAL && app.atomicgram.core.OwnMaterial.avatar(canvas, size, idColorIndex, backgroundPaint)) {
+                // Own: drawn
+            } else if (roundRadius > 0) {
                 AndroidUtilities.rectTmp.set(0, 0, size, size);
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, backgroundPaint);
             } else {

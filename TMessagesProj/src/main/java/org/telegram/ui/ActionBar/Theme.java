@@ -9,6 +9,7 @@
 package org.telegram.ui.ActionBar;
 
 import app.atomicgram.core.OwnGlass;
+import app.atomicgram.core.OwnMaterial;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -1368,9 +1369,9 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || OwnGlass.THEME.equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || OwnGlass.THEME.equals(name) || OwnMaterial.DARK.equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || OwnMaterial.LIGHT.equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
@@ -3821,6 +3822,18 @@ public class Theme {
         themeInfo.sortIndex = -1;
         themes.add(themeInfo);
         themesDict.put(OwnGlass.THEME, themeInfo);
+
+        for (int a = 0; a < 2; a++) { // Own: Material 3
+            themeInfo = new ThemeInfo();
+            themeInfo.name = a == 0 ? OwnMaterial.LIGHT : OwnMaterial.DARK;
+            themeInfo.assetName = a == 0 ? OwnMaterial.LIGHT_ASSET : OwnMaterial.DARK_ASSET;
+            themeInfo.previewBackgroundColor = a == 0 ? 0xffe9edf7 : 0xff0e1119;
+            themeInfo.previewInColor = a == 0 ? 0xffffffff : 0xff232833;
+            themeInfo.previewOutColor = a == 0 ? 0xff3a5ba9 : 0xffacc7ff;
+            themeInfo.sortIndex = -1;
+            themes.add(themeInfo);
+            themesDict.put(themeInfo.name, themeInfo);
+        }
 
         String themesString = themeConfig.getString("themes2", null);
 
@@ -6309,6 +6322,12 @@ public class Theme {
         }
     };
 
+    /** Own: the theme of the day without applying it, when the night one is on the screen. */
+    public static void setCurrentDayTheme(ThemeInfo theme) {
+        currentDayTheme = theme;
+        MessagesController.getGlobalMainSettings().edit().putString("theme", theme.getKey()).apply();
+    }
+
     public static void setCurrentNightTheme(ThemeInfo theme) {
         boolean apply = currentTheme == currentNightTheme;
         currentNightTheme = theme;
@@ -7313,6 +7332,9 @@ public class Theme {
     }
 
     public static SparseIntArray getThemeFileValues(File file, String assetName, String[] wallpaperLink) {
+        if (OwnMaterial.isOurs(assetName)) {
+            return OwnMaterial.colors(assetName);
+        }
         FileInputStream stream = null;
         SparseIntArray stringMap = new SparseIntArray();
         try {

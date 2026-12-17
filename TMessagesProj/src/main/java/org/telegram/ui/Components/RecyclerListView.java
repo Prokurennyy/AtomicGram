@@ -3680,6 +3680,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
 
         @Override
+        public void onDrawOver(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
+            app.atomicgram.core.OwnMaterial.gaps(c, parent, isSectionItem); // Own
+        }
+
+        @Override
         public void capture(Canvas canvas, RectF position) {
             canvas.save();
             canvas.clipRect(position);
