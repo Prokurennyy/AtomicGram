@@ -188,7 +188,7 @@ public class PermanentLinkBottomSheet extends BottomSheet {
     }
 
     private void updateColors() {
-        imageView.setBackground(Theme.createCircleDrawable(AndroidUtilities.dp(90), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton))));
+        imageView.setBackground(Theme.createCircleDrawable(AndroidUtilities.dp(90), Theme.getColor(Theme.key_featuredStickers_addButton)));
         manage.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Color.TRANSPARENT, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_featuredStickers_addButton), 120)));
         int color = Theme.getColor(Theme.key_featuredStickers_buttonText);
         linkIcon.setLayerColor("Top", color);
