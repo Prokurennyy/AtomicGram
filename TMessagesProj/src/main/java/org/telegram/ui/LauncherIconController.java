@@ -34,7 +34,8 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
-        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault);
+        DEFAULT("DefaultIcon", R.drawable.icon_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconDefault),
+        GLASS("GlassIcon", R.drawable.icon_glass_background, R.mipmap.icon_glass_foreground, R.string.OwnAppIconGlass);
 
         public final String key;
         public final int background;

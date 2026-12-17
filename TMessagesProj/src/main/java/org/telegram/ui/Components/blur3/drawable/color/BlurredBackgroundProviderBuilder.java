@@ -4,6 +4,8 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
 
 import androidx.annotation.ColorInt;
 
+import app.atomicgram.core.OwnGlass;
+
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
 
@@ -83,17 +85,17 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public int getBackgroundColor() {
-        return get(backgroundColor, 0);
+        return OwnGlass.panel(get(backgroundColor, 0)); // Own: black glass
     }
 
     @Override
     public int getStrokeColorTop() {
-        return get(strokeColorTop, 0);
+        return OwnGlass.edgeTop(get(strokeColorTop, 0));
     }
 
     @Override
     public int getStrokeColorBottom() {
-        return get(strokeColorBottom, 0);
+        return OwnGlass.edgeBottom(get(strokeColorBottom, 0));
     }
 
     @Override

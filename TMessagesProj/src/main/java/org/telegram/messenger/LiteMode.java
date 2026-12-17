@@ -271,6 +271,9 @@ public class LiteMode {
         if (OwnPolicy.ECONOMY_BY_DEFAULT || SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW) {
             defaultValue = PRESET_LOW;
             batteryDefaultValue = BATTERY_LOW;
+            if (OwnPolicy.GLASS_BY_DEFAULT && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW) {
+                defaultValue |= FLAG_CHAT_BLUR | FLAG_LIQUID_GLASS;
+            }
         } else if (SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_AVERAGE) {
             defaultValue = PRESET_MEDIUM;
             batteryDefaultValue = BATTERY_MEDIUM;

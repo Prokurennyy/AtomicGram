@@ -39,3 +39,8 @@ git branch -f android-upstream "$(git commit-tree FETCH_HEAD^{tree} -p android-u
 git checkout android && git merge android-upstream
 python3 tools/own/icons.py && python3 tools/own/check.py
 ```
+
+## Чёрное стекло
+
+Превью: [glass.html](glass.html). Само стекло рисует Telegram (`LiquidGlassEffect`), мы задаём цвет панелей, блик по краю и фон: `OwnGlass.java`.
+Палитру `assets/atomicgram.attheme` руками не правим: её делает `tools/own/theme.py`, он же проверяет, что текст читается.

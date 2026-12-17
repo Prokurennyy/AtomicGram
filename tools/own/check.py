@@ -42,6 +42,7 @@ loader = read(SA / 'src/main/java/org/telegram/messenger/ApplicationLoaderImpl.j
 check(re.search(r'boolean isCustomUpdate\(\) \{\s+return true;', loader) and 'TL_help_appUpdate' not in loader, 'Telegram APK is never offered as an update')
 check('OWN_UPDATE_URL=https://github.com/Prokurennyy/AtomicGram/releases/download/android-channel/update.json\n' in read('gradle.properties'), 'updates come from our releases')
 check('getBoolean(ENABLED_KEY, OwnPolicy.LIVE_TEXT_BY_DEFAULT)' in read(M / 'java/org/telegram/ui/VoiceLive/VoiceLive.java'), 'no text while a voice message is recorded')
+check((M / 'assets/atomicgram.attheme').exists() and 'OwnGlass.panel(' in read(M / 'java/org/telegram/ui/Components/blur3/drawable/color/BlurredBackgroundProviderBuilder.java'), 'black glass theme is in place')
 conflicts = [str(p.relative_to(R)) for p, t in java.items() if '\n<<<<<<< ' in t]
 check(not conflicts, 'no merge conflicts left')
 sys.exit(1 if failed else 0)

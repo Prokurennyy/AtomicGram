@@ -9,6 +9,9 @@ public final class OwnPolicy {
      */
     public static final boolean ECONOMY_BY_DEFAULT = true;
 
+    /** The same, but the panels are glass where the phone can draw it. */
+    public static final boolean GLASS_BY_DEFAULT = true;
+
     /** "Premium for SMS": the phone sends paid SMS for Telegram. Removed. */
     public static final boolean SMS_JOBS = false;
 

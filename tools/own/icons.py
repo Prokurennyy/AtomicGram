@@ -3,7 +3,7 @@
 Needs: pip install cairocffi pillow. Run from the repository root."""
 import io, math, pathlib
 import cairocffi as cairo
-from PIL import Image
+from PIL import Image, ImageDraw
 
 RES = pathlib.Path('TMessagesProj/src/main/res')
 SA = pathlib.Path('TMessagesProj_AppStandalone/src/main/res')
@@ -94,5 +94,96 @@ ADAPTIVE = '''<?xml version="1.0" encoding="utf-8"?>
     <monochrome android:drawable="@drawable/icon_plane" />
 </adaptive-icon>
 '''
+
+
+def glass(px):
+    """The message of glass: light goes through it, the edge shines, the atom is inside."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, px, px)
+    c = cairo.Context(s)
+    c.scale(px / 108, px / 108)
+    c.translate(54, 54)
+    c.scale(.265, .265)
+    c.translate(-128, -124)
+
+    def bubble():
+        c.move_to(128, 38)
+        for p in ((183, 38, 224, 74, 224, 120), (224, 166, 183, 202, 128, 202), (116, 202, 104, 200.2, 94, 197)):
+            c.curve_to(*p)
+        c.line_to(46, 218)
+        c.line_to(59, 175)
+        c.curve_to(42, 160, 32, 141, 32, 120)
+        c.curve_to(32, 74, 73, 38, 128, 38)
+        c.close_path()
+
+    def paint(y0, y1, *stops):
+        g = cairo.LinearGradient(0, y0, 0, y1)
+        for at, alpha in stops:
+            g.add_color_stop_rgba(at, 1, 1, 1, alpha)
+        c.set_source(g)
+
+    bubble()
+    paint(38, 218, (0, .42), (.5, .16), (1, .26))
+    c.fill()
+    c.save()
+    bubble()
+    c.clip()
+    bubble()  # the inner glow of a thick edge
+    paint(38, 218, (0, .38), (.45, .10), (1, .24))
+    c.set_line_width(26)
+    c.stroke()
+    bubble()
+    paint(38, 218, (0, 1), (.4, .35), (.65, .3), (1, .85))
+    c.set_line_width(9)
+    c.stroke()
+    c.restore()
+    c.translate(34.5, 26.5)
+    c.scale(.73, .73)
+    c.set_source_rgb(1, 1, 1)
+    for angle in (35, -35):
+        c.save()
+        c.translate(128, 128)
+        c.rotate(math.radians(angle))
+        c.scale(98, 36)
+        c.new_sub_path()
+        c.arc(0, 0, 1, 0, 2 * math.pi)
+        c.restore()
+        c.set_line_width(15)
+        c.stroke()
+    c.arc(128, 128, 25, 0, 2 * math.pi)
+    c.fill()
+    b = io.BytesIO()
+    s.write_to_png(b)
+    return Image.open(b).convert('RGBA')
+
+
+def smoke(px):
+    s = cairo.ImageSurface(cairo.FORMAT_RGB24, px, px)
+    c = cairo.Context(s)
+    c.set_source_rgb(.035, .035, .035)
+    c.paint()
+    for x, y, r, v in ((.85, .12, .75, .52), (.1, .9, .7, .40)):
+        g = cairo.RadialGradient(px * x, px * y, 0, px * x, px * y, px * r)
+        g.add_color_stop_rgba(0, 1, 1, 1, v)
+        g.add_color_stop_rgba(.5, 1, 1, 1, v * .35)
+        g.add_color_stop_rgba(1, 1, 1, 1, 0)
+        c.set_source(g)
+        c.paint()
+    b = io.BytesIO()
+    s.write_to_png(b)
+    return Image.open(b).convert('RGBA')
+
+
+save(smoke(432), RES / 'drawable-nodpi/icon_glass_background.webp')
+for name, k in SCALE.items():
+    save(glass(round(108 * k)), RES / f'mipmap-{name}/icon_glass_foreground.webp')
+(RES / 'mipmap-anydpi-v26/ic_launcher_glass.xml').write_text(
+    ADAPTIVE.replace('icon_background_sa', 'icon_glass_background').replace('icon_foreground_sa', 'icon_glass_foreground'))
+for name, k in SCALE.items():  # before Android 8
+    px = round(48 * k)
+    both = Image.alpha_composite(smoke(432), glass(432)).crop((72, 72, 360, 360)).resize((px, px), Image.LANCZOS)
+    mask = Image.new('L', (px * 4, px * 4))
+    ImageDraw.Draw(mask).ellipse((0, 0, px * 4 - 1, px * 4 - 1), fill=255)
+    both.putalpha(mask.resize((px, px), Image.LANCZOS))
+    save(both, RES / f'mipmap-{name}/ic_launcher_glass.webp')
 for p in ('ic_launcher', 'ic_launcher_round'):
     (RES / f'mipmap-anydpi-v26/{p}.xml').write_text(ADAPTIVE)

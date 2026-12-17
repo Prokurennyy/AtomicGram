@@ -8,6 +8,7 @@
 
 package org.telegram.ui.ActionBar;
 
+import app.atomicgram.core.OwnGlass;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -1367,7 +1368,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || OwnGlass.THEME.equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
                 isDark = LIGHT;
@@ -3811,6 +3812,16 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        themeInfo = new ThemeInfo(); // Own: black glass
+        themeInfo.name = OwnGlass.THEME;
+        themeInfo.assetName = OwnGlass.ASSET;
+        themeInfo.previewBackgroundColor = 0xff2a2a2a;
+        themeInfo.previewInColor = 0xff4a4a4a;
+        themeInfo.previewOutColor = 0xfff2f2f2;
+        themeInfo.sortIndex = -1;
+        themes.add(themeInfo);
+        themesDict.put(OwnGlass.THEME, themeInfo);
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -3858,6 +3869,7 @@ public class Theme {
 
         ThemeInfo applyingTheme = null;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        OwnGlass.applyOnFirstStart(preferences, themeConfig);
         try {
             final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
 
@@ -9249,6 +9261,13 @@ public class Theme {
         } else {
             settings.isWallpaperMotion = currentTheme.isMotion;
             settings.isPatternWallpaper = currentTheme.patternBgColor != 0;
+        }
+        if (overrideWallpaper == null && OwnGlass.THEME.equals(currentTheme.name)) {
+            settings.wallpaper = OwnGlass.wallpaper();
+            settings.isWallpaperMotion = false;
+            settings.isPatternWallpaper = false;
+            settings.isCustomTheme = true;
+            return settings;
         }
         if (!overrideTheme) {
             int backgroundColor = defaultTheme ? 0 : currentColors.get(key_chat_wallpaper);
