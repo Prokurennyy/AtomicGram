@@ -68,7 +68,7 @@ auto EllipseMasks = base::flat_map<uint64, EllipseMaskEntry>();
 auto EllipseMasksMutex = QMutex();
 auto EllipseMasksStamp = uint64(0);
 
-const QImage &EllipseMaskCached(QSize size) {
+QImage EllipseMaskCached(QSize size) {
 	const auto key = (uint64(uint32(size.width())) << 32)
 		| uint64(uint32(size.height()));
 

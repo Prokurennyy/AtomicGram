@@ -160,6 +160,9 @@ void Open(const QString &payload) {
 			|| uri.startsWith(u"data:"_q)
 			|| uri.startsWith(baseUrl)) {
 			return true;
+		} else if (netOff || Extera::Plugins::NetworkDenied(raw->owner, uri)) {
+			// Own: the answer below comes from the plugin itself.
+			return false;
 		}
 		const auto allowed = Extera::Plugins::Call(u"event"_q, QJsonObject{
 			{ u"type"_q, u"webview_nav"_q },

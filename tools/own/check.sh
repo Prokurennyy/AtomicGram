@@ -18,6 +18,25 @@ if git grep -n 'b18441a1ff607e10a989891a5462e627' -- Telegram; then
 	exit 1
 fi
 
+# The AI chat stays out of the build until its privacy is designed and tested.
+if grep -nE 'extera_ai_chat\.cpp|exd_ai_chat_section\.cpp' Telegram/CMakeLists.txt; then
+	echo "The AI chat is back in the build" >&2
+	exit 1
+fi
+if git grep -nE 'opencode\.ai/zen|generativelanguage\.googleapis\.com/v1beta/models' -- \
+	Telegram/SourceFiles ':!Telegram/SourceFiles/extera/extera_ai_chat.cpp'; then
+	echo "AI chat requests appeared in another file" >&2
+	exit 1
+fi
+
+# Every function of the AI chat headers needs an empty version in own/.
+for name in $(sed -nE 's/^(\[\[nodiscard\]\] )?[A-Za-z:<>]+ ([A-Z][A-Za-z]+)\(.*/\2/p' \
+	Telegram/SourceFiles/extera/extera_ai_chat.h \
+	Telegram/SourceFiles/extera/exd_ai_chat_section.h); do
+	grep -q " $name(" Telegram/SourceFiles/own/own_ai_chat_off.cpp \
+		|| { echo "own_ai_chat_off.cpp: no $name" >&2; exit 1; }
+done
+
 version=$(sed -n 's/.*kVersion = "\(.*\)";/\1/p' Telegram/SourceFiles/own/own_identity.h)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $version" >&2; exit 1; }
 

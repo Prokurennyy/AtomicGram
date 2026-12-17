@@ -15,6 +15,12 @@ const QJsonObject &Locked() {
 		{ QStringLiteral("ghost_offline"), false },
 		// Keeping self-destructing media, same section.
 		{ QStringLiteral("exd_save_ttl"), false },
+		// Sponsored messages have to stay visible, section 3.3.
+		{ QStringLiteral("premium_no_ads"), false },
+		// The AI chat is not compiled in, see own_ai_chat_off.cpp.
+		{ QStringLiteral("ai_chat_main"), false },
+		{ QStringLiteral("ai_chat_llm_provider"), 0 },
+		{ QStringLiteral("transcribe_provider"), 0 },
 		// Moves the pages in use to the disk for a nice number in Task Manager.
 		{ QStringLiteral("maw_ram_limiter_hard"), false },
 		// Cats and interface sounds.
@@ -63,7 +69,8 @@ const QJsonObject &Defaults() {
 		{ QStringLiteral("ayu_edit_history"), false },
 		{ QStringLiteral("ayu_save_bots"), false },
 		{ QStringLiteral("ayu_bypass_protection"), false },
-		{ QStringLiteral("premium_no_ads"), false },
+		// Plugins run inside of the client, so they start only by choice.
+		{ QStringLiteral("plugins_enabled"), false },
 		{ QStringLiteral("plugins_developer_mode"), false },
 		{ QStringLiteral("plugins_unknown_sources"), false },
 	};

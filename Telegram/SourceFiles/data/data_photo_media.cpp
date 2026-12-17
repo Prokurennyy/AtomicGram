@@ -66,8 +66,24 @@ QByteArray PhotoMedia::imageBytes(PhotoSize size) const {
 		return resolved->bytes;
 	}
 	// M4 (F21): the encoded bytes were dropped after decode because a valid
-	// disk cache key made them redundant. Regenerate them transparently from
-	// the decoded image so save/copy/drag/export keep working unchanged.
+	// disk cache key made them redundant. Read the original bytes back from
+	// the disk cache first so we don't recompress or lose alpha channels.
+	auto key = _owner->location(size).file().cacheKey();
+	if (!key) {
+		const auto validSize = static_cast<PhotoSize>(_owner->validSizeIndex(size));
+		key = _owner->location(validSize).file().cacheKey();
+	}
+	if (key) {
+		auto cached = QByteArray();
+		auto &cache = _owner->owner().cache();
+		cache.get(key, [&](QByteArray &&value) {
+			cached = std::move(value);
+		});
+		cache.sync();
+		if (!cached.isEmpty()) {
+			return cached;
+		}
+	}
 	const auto image = resolved->data
 		? resolved->data->original()
 		: QImage();
@@ -76,7 +92,8 @@ QByteArray PhotoMedia::imageBytes(PhotoSize size) const {
 	}
 	auto result = QByteArray();
 	auto buffer = QBuffer(&result);
-	if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG")) {
+	const auto format = image.hasAlphaChannel() ? "PNG" : "JPG";
+	if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, format)) {
 		resolved->bytes = std::move(result);
 		return resolved->bytes;
 	}

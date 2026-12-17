@@ -54,6 +54,9 @@ int ExportAll(const QString &folder);
 	const QString &method,
 	const QJsonObject &args = QJsonObject());
 
+// Own: the network rules of the plugin, for links and browser windows.
+[[nodiscard]] bool NetworkDenied(const QString &owner, const QString &link);
+
 QJsonValue SandboxQuery(
 	const QString &method,
 	const QString &first,

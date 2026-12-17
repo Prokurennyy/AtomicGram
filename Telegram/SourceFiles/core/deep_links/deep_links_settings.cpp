@@ -531,7 +531,6 @@ void RegisterSettingsHandlers(Router &router) {
 		{ u"/plugins"_q, ::Settings::ExteraPluginsId() },
 		{ u"/plugins/engine"_q, ::Settings::ExteraPluginsEngineId() },
 		{ u"/navigation"_q, ::Settings::ExteraNavigationId() },
-		{ u"/aichat"_q, ::Settings::ExteraAiChatId() },
 		{ u"/other"_q, ::Settings::ExteraOtherId() },
 		{ u"/privacy"_q, ::Settings::ExteraPrivacyId() },
 		{ u"/network"_q, ::Settings::ExteraNetworkId() },

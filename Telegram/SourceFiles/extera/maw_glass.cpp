@@ -371,24 +371,30 @@ void RepaintAllWindows() {
 }
 
 void SyncSpinTimer() {
-	static base::Timer spinTimer([] {
-		if (!AvatarRotate() || AvatarShape() <= 0) {
-			return;
-		}
-		if (QApplication::applicationState() != Qt::ApplicationActive) {
-			return;
-		}
-		for (const auto top : QApplication::topLevelWidgets()) {
-			if (top && top->isVisible() && !top->isMinimized()) {
-				top->update();
-				for (const auto child : top->findChildren<QWidget*>()) {
-					if (child && child->isVisible() && !child->size().isEmpty()) {
-						child->update();
-					}
+	static base::Timer spinTimer;
+	static auto initialized = false;
+	if (!initialized) {
+		initialized = true;
+		spinTimer.setCallback([] {
+			if (!AvatarRotate() || AvatarShape() <= 0) {
+				spinTimer.cancel();
+				return;
+			}
+			if (QApplication::applicationState() != Qt::ApplicationActive) {
+				return;
+			}
+			for (const auto top : QApplication::topLevelWidgets()) {
+				if (top && top->isVisible() && !top->isMinimized()) {
+					top->update();
 				}
 			}
+		});
+		if (const auto app = QCoreApplication::instance()) {
+			QObject::connect(app, &QCoreApplication::aboutToQuit, [] {
+				spinTimer.cancel();
+			});
 		}
-	});
+	}
 	const auto need = AvatarRotate() && AvatarShape() > 0;
 	if (need && !spinTimer.isActive()) {
 		spinTimer.callEach(50);

@@ -41,10 +41,19 @@ jobs:
           COMPILE_CHECK: ${{ inputs.compile_check }}
         run: |
           [ "$COMPILE_CHECK" = true ] && exit 0
-          if ! [[ "$API_ID" =~ ^[0-9]+$ && "$API_HASH" =~ ^[0-9a-f]{32}$ ]]; then
-            echo "::error::Add TDESKTOP_API_ID and TDESKTOP_API_HASH in Settings - Secrets and variables - Actions. See docs/own/BUILD.md"
-            exit 1
-          fi
+          bad=0
+          # Says what is wrong with a key, never prints the key itself.
+          check() {
+            [[ "$2" =~ $3 ]] && { echo "$1 is fine"; return; }
+            bad=1
+            local why="has a wrong format, expected $4"
+            [[ "$2" =~ [[:space:]] ]] && why="has a space or a line break in it, expected $4"
+            [ -z "$2" ] && why="is not set"
+            echo "::error::$1 $why, it has ${#2} characters. See docs/own/BUILD.md"
+          }
+          check TDESKTOP_API_ID "$API_ID" '^[0-9]+$' 'only digits'
+          check TDESKTOP_API_HASH "$API_HASH" '^[0-9a-f]{32}$' '32 characters, 0-9 and a-f'
+          exit $bad
 
   libraries:
     name: Libraries
@@ -56,6 +65,7 @@ jobs:
         shell: pwsh
         run: |
           Remove-Item "C:\Android", "C:\Miniconda", "C:\ghcup", "C:\cabal", "C:\vcpkg", "C:\selenium", "C:\rtools*", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\hostedtoolcache\windows\Ruby*", "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
           exit 0
 
       # The preparation scripts expect this exact layout and folder name.
@@ -129,6 +139,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 350
     steps:
+      # Disk C is small: when it is full the page file can not grow and the
+      # compiler is out of heap space. Disk D has about 200 GB for the output.
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Remove-Item "C:\Android", "C:\Miniconda", "C:\ghcup", "C:\cabal", "C:\vcpkg", "C:\selenium", "C:\rtools*", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\hostedtoolcache\windows\Ruby*", "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
+          exit 0
+
       - name: Layout
         run: |
           mkdir %USERPROFILE%\TBuild\Libraries\win64
@@ -154,6 +173,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           architecture: x64
+
+      - name: More memory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force D:\own_out | Out-Null
+          New-Item -ItemType Junction -Path TBuild\tdesktop\out -Target D:\own_out | Out-Null
+          & TBuild\tdesktop\tools\own\ci_pagefile.ps1
 
       # Plugins and the WebSocket proxy run on this bundled Python.
       - name: Bundle Python
@@ -192,7 +218,16 @@ jobs:
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON || exit /b 1
-          cmake --build ..\out --config Release --target Telegram --parallel
+          cmake --build ..\out --config Release --target Telegram --parallel && exit /b 0
+          echo ::warning::The first pass failed, finishing with fewer compilers at once
+          cmake --build ..\out --config Release --target Telegram -- /p:CL_MPCount=2
+
+      - name: Free space after the build
+        if: always()
+        shell: pwsh
+        run: |
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[int]($_.Free / 1GB)}}
+          '{0:N1} GB in out' -f ((Get-ChildItem D:\own_out -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB)
 
       - name: Pack
         shell: pwsh

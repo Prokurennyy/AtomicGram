@@ -1759,6 +1759,7 @@ PRIVATE
     mtproto/web_proxy/web_proxy_transport.h
     mtproto/web_proxy/web_proxy_webview.cpp
     mtproto/web_proxy/web_proxy_webview.h
+    own/own_ai_chat_off.cpp
     own/own_eco.cpp
     own/own_eco.h
     own/own_eco_platform.h
@@ -1981,7 +1982,6 @@ PRIVATE
     extera/exd_port_bar.h
     extera/exd_plugin_webview.cpp
     extera/exd_plugin_webview.h
-    extera/exd_ai_chat_section.cpp
     extera/exd_ai_chat_section.h
     extera/extera_round_video.cpp
     extera/extera_round_video.h
@@ -1989,7 +1989,6 @@ PRIVATE
     extera/extera_ws_proxy.h
     extera/extera_badges.cpp
     extera/extera_badges.h
-    extera/extera_ai_chat.cpp
     extera/extera_ai_chat.h
     extera/extera_emoji.cpp
     extera/extera_emoji.h
