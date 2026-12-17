@@ -1802,10 +1802,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         paint.setAlpha(Math.round(paint.getAlpha() * under));
                     }
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, paint);
-                    canvas.save(); // Own
-                    canvas.clipRect(0, 0, getMeasuredWidth(), y1);
-                    app.atomicgram.core.OwnGlass.drawScreen(canvas, fragmentView, paint.getAlpha() / 255f);
-                    canvas.restore();
                 }
                 if (progressToGradient > 0) {
                     if (backdrop.isReady()) {
@@ -1859,10 +1855,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (colored < 1f) {
                         gapPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
                         canvas.drawRect(0, y1, getMeasuredWidth(), Math.min(v, mediaTop), gapPaint);
-                        canvas.save(); // Own
-                        canvas.clipRect(0, y1, getMeasuredWidth(), Math.min(v, mediaTop));
-                        app.atomicgram.core.OwnGlass.drawScreen(canvas, fragmentView, 1f);
-                        canvas.restore();
                     }
                     if (colored > 0f) {
                         canvas.save();
@@ -3502,7 +3494,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (grayAlpha > 0f) {
                         grayPaint.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundGray), grayAlpha));
                         canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), grayPaint);
-                        app.atomicgram.core.OwnGlass.drawScreen(canvas, this, grayAlpha); // Own
                     }
                 }
                 if (colored > 0f) {
@@ -4656,7 +4647,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         };
         listView.setLegacySections(false);
         listView.setSections();
-        listView.ownScreenSmoke = true; // Own
         listView.applyPaddingToSections = false;
         // the rows above the list's top go under the header's blur, with their cards
         listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());

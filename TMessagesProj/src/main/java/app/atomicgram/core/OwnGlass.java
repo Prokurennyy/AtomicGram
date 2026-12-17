@@ -7,10 +7,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
@@ -27,7 +25,8 @@ import org.telegram.ui.ActionBar.Theme;
 
 /**
  * Our look: black liquid glass. The lens itself is Telegram's, see LiquidGlassEffect,
- * here are its colours, the smoke behind it and the first start.
+ * here are its colours, the waves behind it and the first start.
+ * As in iOS only what floats is glass: panels, buttons, menus. Messages, lists and cards are flat.
  * The palette is assets/atomicgram.attheme, made by tools/own/theme.py.
  */
 public final class OwnGlass {
@@ -38,12 +37,8 @@ public final class OwnGlass {
 
     private static final String APPLIED = "own_glass_applied";
 
-    private static final int SMOKE_W = 270, SMOKE_H = 600;
-    private static Bitmap smoke;
-    private static Bitmap listSmoke;
-    private static final Rect smokeRect = new Rect();
-    private static final Paint smokePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-    private static Paint rimPaint;
+    private static final int WAVES_W = 600, WAVES_H = 1260;
+    private static Bitmap waves;
 
     private OwnGlass() {}
 
@@ -66,11 +61,16 @@ public final class OwnGlass {
 
     /** The light on the edge, only where a panel has an edge. */
     public static int edgeTop(int color) {
-        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x73FFFFFF : color;
+        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x99FFFFFF : color;
     }
 
     public static int edgeBottom(int color) {
-        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x30FFFFFF : color;
+        return OwnMaterial.active() ? 0 : Color.alpha(color) != 0 && active() ? 0x66FFFFFF : color;
+    }
+
+    /** The chosen tab: the glass is light, so it is darker than the bar. */
+    public static int chosenTab(int color, float alpha) {
+        return active() ? Math.round(0x57 * Math.max(0, Math.min(1, alpha))) << 24 : color;
     }
 
     /** Circles with a white sign on them: the white of our buttons would hide it. */
@@ -93,121 +93,24 @@ public final class OwnGlass {
             final int[] keys = {Theme.key_chat_messagePanelSend, Theme.key_avatar_backgroundBlue, Theme.key_avatar_backgroundViolet};
             return Theme.getColor(keys[((color >> 18) & 0x3F) % 3]);
         }
-        return active() ? top ? 0xFF3E3E3E : 0xFF272727 : color;
+        return active() ? 0xFF3A3A3C : color;
     }
 
-    public static final int IN = 0, OUT = 1, CARD = 2;
-
-    private static final float[] FILL_STOPS = {0f, 0.45f, 1f};
-    private static final int[][] FILL = {
-        {0x17FFFFFF, 0x06FFFFFF, 0x0DFFFFFF}, // their messages
-        {0x3BFFFFFF, 0x1FFFFFFF, 0x29FFFFFF}, // ours, a little lighter
-        {0x1CFFFFFF, 0x09FFFFFF, 0x0FFFFFFF}, // cards and buttons
-    };
-    private static final Paint[] fillPaints = new Paint[FILL.length];
-    private static Shader[] fillShaders;
-    private static Shader rimShader;
-    private static Paint glowPaint;
-    private static final int GLOW_STEPS = 6, GLOW_ALPHA = 3;
-    private static final Matrix matrix = new Matrix();
+    private static final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Path cardPath = new Path();
     private static final float[] cardRadii = new float[8];
 
-    private static void prepare() {
-        if (fillShaders != null) {
-            return;
-        }
-        fillShaders = new Shader[FILL.length];
-        for (int i = 0; i < FILL.length; i++) {
-            fillShaders[i] = new LinearGradient(0, 0, 0, 1, FILL[i], FILL_STOPS, Shader.TileMode.CLAMP);
-            fillPaints[i] = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-            fillPaints[i].setShader(fillShaders[i]);
-        }
-        rimShader = new LinearGradient(0, 0, 0, 1, new int[] {0x8CFFFFFF, 0x1FFFFFFF, 0x17FFFFFF, 0x46FFFFFF},
-            new float[] {0f, 0.38f, 0.62f, 1f}, Shader.TileMode.CLAMP);
-        rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rimPaint.setStyle(Paint.Style.STROKE);
-        rimPaint.setStrokeWidth(AndroidUtilities.dpf2(2f)); // the outer half is clipped
-        rimPaint.setShader(rimShader);
-        glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glowPaint.setStyle(Paint.Style.STROKE);
-    }
+    private static final int CARD = 0xFF1C1C1E;
 
-    private static void fit(Shader shader, Paint paint, float top, float height) {
-        matrix.setScale(1, Math.max(1, height));
-        matrix.postTranslate(0, top);
-        shader.setLocalMatrix(matrix);
-        paint.setShader(shader);
-    }
-
-    /** Light in the glass: a gradient from above, a soft glow along the edge and a thin bright line on it. */
-    public static void shine(Canvas canvas, Path path, float top, float bottom, float alpha, int kind) {
-        if (alpha <= 0 || bottom <= top) {
-            return;
-        }
-        prepare();
-        final int a = Math.round(255 * Math.min(1, alpha));
-        // on a long post the light stays at its top, where it is seen
-        fit(fillShaders[kind], fillPaints[kind], top, Math.min(bottom - top, AndroidUtilities.dp(240)));
-        fillPaints[kind].setAlpha(a);
-        canvas.drawPath(path, fillPaints[kind]);
-
-        canvas.save();
-        canvas.clipPath(path);
-        glowPaint.setColor(0xFFFFFFFF);
-        glowPaint.setAlpha(GLOW_ALPHA * a / 255);
-        for (int i = GLOW_STEPS; i > 0; i--) { // many faint lines: two strong ones looked like frames
-            glowPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f * i));
-            canvas.drawPath(path, glowPaint);
-        }
-        fit(rimShader, rimPaint, top, bottom - top);
-        rimPaint.setAlpha(a);
-        canvas.drawPath(path, rimPaint);
-        canvas.restore();
-    }
-
-    /** Cards of the settings and of the profile, its buttons. */
+    /** Cards of the settings and of the profile, its buttons: flat, glass is only what floats over the content. */
     public static void card(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
         cardRadii[0] = cardRadii[1] = cardRadii[2] = cardRadii[3] = topRadius;
         cardRadii[4] = cardRadii[5] = cardRadii[6] = cardRadii[7] = bottomRadius;
         cardPath.rewind();
         cardPath.addRoundRect(rect, cardRadii, Path.Direction.CW);
-        shine(canvas, cardPath, rect.top, rect.bottom, alpha, CARD);
-    }
-
-    /** Behind the list of chats: only light over its own colour, nothing at the top where the header is plain. */
-    public static void drawSmoke(Canvas canvas, View list) {
-        if (!active() || list.getWidth() <= 0) {
-            return;
-        }
-        if (listSmoke == null) {
-            final int w = 135, h = 300;
-            final int[] pixels = new int[w * h];
-            for (int y = 0, i = 0; y < h; y++) {
-                for (int x = 0; x < w; x++, i++) {
-                    final float u = x / (float) w, v = y / (float) h;
-                    pixels[i] = Math.round(34 * puff(u - 0.06f, v - 0.50f, 0.62f, 0.26f) + 62 * puff(u - 0.80f, v - 0.94f, 0.80f, 0.30f)) << 24 | 0xFFFFFF;
-                }
-            }
-            final Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            bitmap.setPremultiplied(true);
-            bitmap.setPixels(pixels, 0, w, 0, 0, w, h);
-            listSmoke = bitmap;
-        }
-        smokeRect.set(0, 0, list.getWidth(), list.getHeight());
-        canvas.drawBitmap(listSmoke, null, smokeRect, smokePaint);
-    }
-
-    private static final Paint screenPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-
-    /** The whole screen of a profile: its header, its rows and its media are over one picture, without seams. */
-    public static void drawScreen(Canvas canvas, View screen, float alpha) {
-        if (alpha <= 0 || screen == null || screen.getWidth() <= 0 || !active()) {
-            return;
-        }
-        screenPaint.setAlpha(Math.round(255 * Math.min(1, alpha)));
-        smokeRect.set(0, 0, screen.getWidth(), screen.getHeight());
-        canvas.drawBitmap(smoke(), null, smokeRect, screenPaint);
+        cardPaint.setColor(CARD);
+        cardPaint.setAlpha(Math.round(255 * Math.max(0, Math.min(1, alpha))));
+        canvas.drawPath(cardPath, cardPaint);
     }
 
     /** True once: the app starts with our theme, later the choice is the user's. */
@@ -264,37 +167,39 @@ public final class OwnGlass {
 
     /** Glass is seen only over something, plain black would hide it. */
     public static Drawable wallpaper() {
-        final BitmapDrawable drawable = new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), smoke());
+        final BitmapDrawable drawable = new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), waves());
         drawable.setFilterBitmap(true);
         return drawable;
     }
 
-    private static synchronized Bitmap smoke() {
-        if (smoke == null || smoke.isRecycled()) {
-            final int[] pixels = new int[SMOKE_W * SMOKE_H];
-            int seed = 0x2545F491;
-            for (int y = 0, i = 0; y < SMOKE_H; y++) {
-                final float v = y / (float) SMOKE_H;
-                for (int x = 0; x < SMOKE_W; x++, i++) {
-                    final float u = x / (float) SMOKE_W;
-                    // the grain hides the steps between the greys
-                    seed ^= seed << 13;
-                    seed ^= seed >>> 17;
-                    seed ^= seed << 5;
-                    final float grain = (seed & 0xFF) / 255f - 0.5f;
-                    final float light = 9 + 54 * puff(u - 0.84f, v - 0.11f, 0.60f, 0.24f)
-                        + 32 * puff(u - 0.08f, v - 0.50f, 0.54f, 0.24f) + 54 * puff(u - 0.78f, v - 0.93f, 0.66f, 0.25f) + 2.4f * grain;
-                    final int c = Math.max(0, Math.min(255, Math.round(light)));
-                    pixels[i] = 0xFF000000 | c << 16 | c << 8 | c;
-                }
-            }
-            smoke = Bitmap.createBitmap(pixels, SMOKE_W, SMOKE_H, Bitmap.Config.ARGB_8888);
+    private static synchronized Bitmap waves() {
+        if (waves == null || waves.isRecycled()) {
+            final Bitmap bitmap = Bitmap.createBitmap(WAVES_W, WAVES_H, Bitmap.Config.ARGB_8888);
+            final Canvas canvas = new Canvas(bitmap);
+            canvas.drawColor(0xFF0C0C0D);
+            canvas.scale(WAVES_W / 400f, WAVES_H / 840f);
+            wave(canvas, 70, 60, 150, -40, 60, 50, 250, 160, true, 0.70f);
+            wave(canvas, 250, 64, 340, 160, 250, 240, 420, 330, false, 0.50f);
+            wave(canvas, 440, 50, 530, 350, 440, 420, 600, 510, true, 0.38f);
+            wave(canvas, 660, 90, 750, 570, 660, 660, 860, 770, false, 0.75f);
+            waves = bitmap;
         }
-        return smoke;
+        return waves;
     }
 
-    private static float puff(float dx, float dy, float rx, float ry) {
-        final float d = 1 - (dx * dx / (rx * rx) + dy * dy / (ry * ry));
-        return d <= 0 ? 0 : d * d * (3 - 2 * d);
+    /** A band with a hard edge and a soft light across it: from y on the left over (c1, c2) to end, back under it. */
+    private static void wave(Canvas canvas, float y, float width, float c1, float c2, float end, float c3, float c4, float back, boolean fromRight, float alpha) {
+        final Path path = new Path();
+        path.moveTo(-20, y);
+        path.cubicTo(120, c1, 260, c2, 420, end);
+        path.rLineTo(0, width);
+        path.cubicTo(260, c3, 130, c4, -20, back);
+        path.close();
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        final int[] colors = fromRight ? new int[] {0xFF0D0D0E, 0xFFB9B9BF, 0xFF404044, 0xFF0B0B0C} : new int[] {0xFF0D0D0E, 0xFF8F8F95, 0xFF3A3A3D, 0xFF0B0B0C};
+        final float[] stops = fromRight ? new float[] {0, 0.35f, 0.55f, 1} : new float[] {0, 0.45f, 0.62f, 1};
+        paint.setShader(new LinearGradient(fromRight ? 420 : -20, y, fromRight ? -20 : 420, y + 60, colors, stops, Shader.TileMode.CLAMP));
+        paint.setAlpha(Math.round(255 * alpha));
+        canvas.drawPath(path, paint);
     }
 }

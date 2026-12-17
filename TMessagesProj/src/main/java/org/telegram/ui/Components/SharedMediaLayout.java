@@ -12121,7 +12121,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
      */
     private void updatePageBackground(MediaPage page) {
         final boolean sections = page.listView.hasSections();
-        page.listView.ownScreenSmoke = pagesBackground != null; // Own
         if (pagesBackground != null) {
             // the page's gray going out over the host's background, the cards from the host
             if (sections) {

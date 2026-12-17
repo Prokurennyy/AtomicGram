@@ -596,9 +596,6 @@ public class MessageDrawable extends Drawable {
             if (background != null) {
                 background.setBounds(bounds);
                 background.draw(canvas);
-                if (!renderingBackgroundCache && app.atomicgram.core.OwnGlass.active()) { // Own: the light in the glass
-                    app.atomicgram.core.OwnGlass.shine(canvas, makePath(), bounds.top, bounds.bottom, alpha / 255f, isOut ? app.atomicgram.core.OwnGlass.OUT : app.atomicgram.core.OwnGlass.IN);
-                }
                 return;
             }
         }

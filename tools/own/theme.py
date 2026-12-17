@@ -44,7 +44,7 @@ for key in sorted(set(night) | {k for k, c in default.items() if c >> 24 and col
             theme[key] = c
         continue
     v = light(c)
-    if OUT.match(key):  # our messages are glass too, with white text
+    if OUT.match(key):  # our messages are grey, with white text
         theme[key] = grey(.95 if v > .55 else .72, c) if c >> 24 == 255 else grey(1, c)
     elif re.match(r'avatar_background', key):
         theme[key] = grey(.26 + v * .22, c)
@@ -67,18 +67,20 @@ def put(value, keys):
         theme[k] = value
 
 
-put(0xff0e0e0e, 'windowBackgroundWhite')
-put(0xff0a0a0a, 'chat_wallpaper actionBarDefault')
+put(0xff000000, 'windowBackgroundWhite actionBarDefault')  # cards are drawn by OwnGlass.card
+put(0xff0c0c0d, 'chat_wallpaper')
+put(0xff2e2e30, 'divider')
 put(0xff000000, 'windowBackgroundGray')
-put(0xff151515, 'dialogBackground chat_messagePanelBackground chat_topPanelBackground glass_targetMainTabs glass_targetMainTopPanel actionBarDefaultSubmenuBackground')
+put(0xff1c1c1e, 'dialogBackground chat_messagePanelBackground chat_topPanelBackground')
+put(0xff2c2c2f, 'glass_targetMainTabs glass_targetMainTopPanel actionBarDefaultSubmenuBackground')
 put(0xffe6e6e6, 'glass_defaultIcon glass_defaultText glass_tabUnselected')
 put(0xffffffff, 'glass_tabSelected glass_tabSelectedText')
-# Their messages are light glass: the wallpaper shows through a little, the text stays readable.
-put(0x4d0c0c0c, 'chat_inBubble')
-put(0x99404040, 'chat_inBubbleSelected')
+# Messages are flat, only what floats over them is glass.
+put(0xeb2c2c2e, 'chat_inBubble')
+put(0xff444447, 'chat_inBubbleSelected')
 put(0x00000000, 'chat_inBubbleShadow chat_outBubbleShadow')
-put(0x4d1c1c1c, 'chat_outBubble')
-put(0x99505050, 'chat_outBubbleSelected')
+put(0xff56565b, 'chat_outBubble')
+put(0xff6d6d73, 'chat_outBubbleSelected')
 put(0x00000000, 'chat_outBubbleGradient chat_outBubbleGradient2 chat_outBubbleGradient3')
 put(0xffffffff, 'chat_messageTextOut')
 put(0xff8a8a8a, 'chat_outLoader chat_outLoaderSelected')
@@ -132,8 +134,8 @@ for fg, bg, need in [(k, 'chat_outBubble', 3 if re.search('Line|Seekbar|Progress
         print('no key', fg)
         continue
     base = over(theme[bg], 0xff0a0a0a)
-    if bg in ('chat_inBubble', 'chat_outBubble'):  # the brightest smoke under it and our light over it, see OwnGlass
-        base = [x + (1 - x) * (.06 if bg == 'chat_inBubble' else .17) for x in over(theme[bg], 0xff3b3b3b)]
+    if bg == 'chat_inBubble':  # the brightest wave under it
+        base = over(theme[bg], 0xff85858a)
     flat = 0xff000000 | sum(round(x * 255) << s for x, s in zip(base, (16, 8, 0)))
     got = contrast(over(theme[fg], flat), base)
     if got < need:

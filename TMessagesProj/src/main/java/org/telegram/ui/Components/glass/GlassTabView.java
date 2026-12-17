@@ -154,7 +154,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
-            paintCounterBackground.setColor(app.atomicgram.core.OwnMaterial.active() ? Theme.multAlpha(Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider), alpha) : Theme.multAlpha(colorSelected, 0.09f * alpha));
+            paintCounterBackground.setColor(app.atomicgram.core.OwnMaterial.active() ? Theme.multAlpha(Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider), alpha) : app.atomicgram.core.OwnGlass.chosenTab(Theme.multAlpha(colorSelected, 0.09f * alpha), alpha));
             tmpRectF.set(0, 0, viewWidth, getHeight());
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             final float s = lerp(0.6f, 1, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
