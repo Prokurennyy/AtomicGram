@@ -1170,7 +1170,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 // [DICTATION] the chat's languages from the server (messages.getTranscriptionLangs) — off for now: the local
                 // candidates (app, keyboard, device, phone number) are used
                 // org.telegram.ui.Dictation.DictationLanguages.request(currentAccount, dialog_id);
-                if (org.telegram.ui.Dictation.DictationAsr.isUsable()) { // [DICTATION] none of it without the server's models / a model here or auto-download on
+                if (org.telegram.ui.Dictation.Dictation.isEnabled() && org.telegram.ui.Dictation.DictationAsr.isUsable()) { // Own: no models while it is off. [DICTATION] none of it without the server's models / a model here or auto-download on
                     final java.util.ArrayList<String> dictationLanguages = org.telegram.ui.Dictation.DictationLanguages.collect(getContext(), currentAccount, dialog_id);
                     final org.telegram.ui.Dictation.DictationAsr.Route asrRoute = org.telegram.ui.Dictation.DictationAsr.route(dictationLanguages);
                     if (asrRoute != null) {
