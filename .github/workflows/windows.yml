@@ -41,10 +41,19 @@ jobs:
           COMPILE_CHECK: ${{ inputs.compile_check }}
         run: |
           [ "$COMPILE_CHECK" = true ] && exit 0
-          if ! [[ "$API_ID" =~ ^[0-9]+$ && "$API_HASH" =~ ^[0-9a-f]{32}$ ]]; then
-            echo "::error::Add TDESKTOP_API_ID and TDESKTOP_API_HASH in Settings - Secrets and variables - Actions. See docs/own/BUILD.md"
-            exit 1
-          fi
+          bad=0
+          # Says what is wrong with a key, never prints the key itself.
+          check() {
+            [[ "$2" =~ $3 ]] && { echo "$1 is fine"; return; }
+            bad=1
+            local why="has a wrong format, expected $4"
+            [[ "$2" =~ [[:space:]] ]] && why="has a space or a line break in it, expected $4"
+            [ -z "$2" ] && why="is not set"
+            echo "::error::$1 $why, it has ${#2} characters. See docs/own/BUILD.md"
+          }
+          check TDESKTOP_API_ID "$API_ID" '^[0-9]+$' 'only digits'
+          check TDESKTOP_API_HASH "$API_HASH" '^[0-9a-f]{32}$' '32 characters, 0-9 and a-f'
+          exit $bad
 
   libraries:
     name: Libraries
