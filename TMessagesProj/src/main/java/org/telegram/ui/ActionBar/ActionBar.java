@@ -54,6 +54,7 @@ import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
@@ -216,6 +217,27 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
+    }
+
+    /** Own: the chat's avatar in the pill of the menu, the number of unread chats next to the arrow, as in iOS. */
+    private boolean separateAvatar;
+    private int separateAvatarAccount;
+    private final TextPaint unreadPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private boolean backGesture;
+
+    public void setSeparateAvatar(int account) {
+        separateAvatar = true;
+        separateAvatarAccount = account;
+        unreadPaint.setTypeface(AndroidUtilities.bold());
+        unreadPaint.setTextSize(dp(16));
+    }
+
+    private String unreadText() {
+        if (!separateAvatar || backButtonImageView == null || backButtonImageView.getVisibility() != VISIBLE || actionModeVisible || searchFactor > 0) {
+            return null;
+        }
+        final int count = MessagesStorage.getInstance(separateAvatarAccount).getMainUnreadCount();
+        return count <= 0 ? null : count > 99 ? "99+" : String.valueOf(count);
     }
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -2062,6 +2084,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (separateAvatar && backButtonImageView != null) { // Own: the number belongs to the back button
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                backGesture = unreadText() != null && ev.getX() >= backButtonImageView.getRight()
+                    && glassDrawableBack != null && glassDrawableBack.getBounds().contains((int) ev.getX(), (int) ev.getY());
+            }
+            if (backGesture) {
+                ev.offsetLocation(backButtonImageView.getRight() - dp(16) - glassDrawableBack.getBounds().right + dp(12), 0);
+            }
+        }
         if (chatAvatarContainer != null && glassMode) {
             if (ev.getAction() == MotionEvent.ACTION_DOWN) {
                 final int x = (int) ev.getX();
@@ -2491,6 +2522,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
+        final String unread = unreadText(); // Own
+        final int unreadWidth = unread == null ? 0 : (int) Math.ceil(unreadPaint.measureText(unread)) + dp(4);
+
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
 
@@ -2511,7 +2545,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
                 if (chatAvatarContainer != null) {
-                    final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
+                    final int widthAllowed = widthDefault - unreadWidth * 2; // Own: stays in the middle of the screen
+                    final int width = lerp(Math.min(widthAllowed, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
                     left = (rightDefault + leftDefault - width) / 2;
                     right = left + width;
 
@@ -2521,6 +2556,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                             + p + dp(3);
                     chatAvatarContainer.setTranslationX(translationX);
                     chatAvatarContainer.setPivotX((chatAvatarContainer.getMeasuredWidth()) / 2f - translationX );
+                    if (separateAvatar) { // Own
+                        final float x = chatAvatarContainer.getLeft() + translationX;
+                        chatAvatarContainer.placeSeparateAvatar(left + p - x, width - p * 2, getWidth() - p - s / 2f - x);
+                    }
                 } else {
                     left = leftDefault;
                     right = rightDefault;
@@ -2533,8 +2572,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(0, t, s + p * 2, b);
+            glassDrawableBack.setBounds(0, t, s + p * 2 + unreadWidth, b);
             glassDrawableBack.draw(canvas);
+            if (unread != null) { // Own
+                unreadPaint.setColor(getThemedColor(Theme.key_glass_defaultIcon));
+                canvas.drawText(unread, p + s - dp(9), (t + b) / 2f - (unreadPaint.descent() + unreadPaint.ascent()) / 2f, unreadPaint);
+            }
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);

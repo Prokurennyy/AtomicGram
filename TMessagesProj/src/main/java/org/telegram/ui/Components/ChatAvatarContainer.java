@@ -677,7 +677,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int width = MeasureSpec.getSize(widthMeasureSpec);
-        final int availableWidth = width - dp((avatarImageView.getVisibility() == VISIBLE ? 54 : 0) + 16);
+        final int availableWidth = width - dp(separateAvatar ? 52 : (avatarImageView.getVisibility() == VISIBLE ? 54 : 0) + 16);
         avatarImageView.measure(MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(avatarSizeInDp) - 2, MeasureSpec.EXACTLY));
         titleTextView.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24 + 8), MeasureSpec.AT_MOST));
         if (subtitleTextView != null) {
@@ -764,6 +764,44 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         addView(subtitleTextLargerCopyView);
 
         setClipChildren(false);
+    }
+
+    /** Own: the avatar stands apart on the right, the name and the status are in the middle of their pill, as in iOS. */
+    private boolean separateAvatar;
+
+    public void setSeparateAvatar(boolean separate) {
+        separateAvatar = separate;
+    }
+
+    public void clickAvatar() {
+        if (!onAvatarClick()) {
+            openProfile(true);
+        }
+    }
+
+    /** From the action bar, when it knows where everything is. In pixels of this view: the pill of the name, the center of the avatar. */
+    public void placeSeparateAvatar(float pillLeft, float pillWidth, float avatarCenter) {
+        final float shift = avatarCenter - (avatarImageView.getLeft() + avatarImageView.getWidth() / 2f);
+        moveTo(avatarImageView, shift);
+        moveTo(timeItem, shift);
+        moveTo(communityItem, shift);
+        moveTo(starBgItem, shift);
+        moveTo(starFgItem, shift);
+        final float center = pillLeft + pillWidth / 2f;
+        center(titleTextView, titleTextView.getExactWidthIncludeDrawables(), center);
+        if (subtitleTextView != null) {
+            center(subtitleTextView, subtitleTextView.getExactWidthIncludeDrawables(), center);
+        }
+    }
+
+    private static void moveTo(View view, float shift) {
+        if (view != null && view.getTranslationX() != shift) {
+            view.setTranslationX(shift);
+        }
+    }
+
+    private static void center(View view, float width, float center) {
+        moveTo(view, center - Math.min(width, view.getWidth()) / 2f - view.getLeft());
     }
 
     private boolean glassMode;
@@ -1768,7 +1806,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (subtitleTextView != null) {
             width = Math.max(width, subtitleTextView.getExactWidthIncludeDrawables());
         }
-        if (hasVisibleAvatar()) {
+        if (separateAvatar) {
+            width = Math.max(dp(150), width + dp(40));
+        } else if (hasVisibleAvatar()) {
             width += dp(52 + 18);
         } else {
             width += dp(34);

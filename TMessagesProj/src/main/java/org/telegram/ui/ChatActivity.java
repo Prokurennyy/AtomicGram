@@ -4236,6 +4236,8 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         avatarContainer.setGlassMode();
+        ownHeader = isOwnHeader();
+        avatarContainer.setSeparateAvatar(ownHeader);
         avatarContainer.allowShorterStatus = true;
         avatarContainer.premiumIconHiddable = true;
         avatarContainer.allowDrawStories = dialog_id < 0 && !isTopic;
@@ -4337,8 +4339,8 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
                 if (userFull != null && userFull.phone_calls_available) {
-                    showAudioCallAsIcon = !inPreviewMode;
-                    audioCallIconItem.setVisibility(View.VISIBLE);
+                    showAudioCallAsIcon = !inPreviewMode && !ownHeader;
+                    audioCallIconItem.setVisibility(showAudioCallAsIcon ? View.VISIBLE : View.GONE);
                 } else {
                     showAudioCallAsIcon = false;
                     audioCallIconItem.setVisibility(View.GONE);
@@ -4651,7 +4653,14 @@ public class ChatActivity extends BaseFragment implements
             ChatObject.isForum(currentChat));
         setupHeaderMenuOverlay(parentView);
 
-        if (chatMode == MODE_PINNED) {
+        if (ownHeader && headerItem != null) {
+            actionBar.setChatAvatarContainer(avatarContainer);
+            actionBar.setSeparateAvatar(currentAccount);
+            avatarContainer.setActionBar(actionBar);
+            headerItem.getIconView().setVisibility(View.INVISIBLE); // the avatar is drawn there, see ActionBar
+            headerItem.setContentDescription(getString(R.string.AccDescrProfilePicture));
+            headerItem.setOnClickListener(v -> avatarContainer.clickAvatar());
+        } else if (chatMode == MODE_PINNED) {
             actionBar.setChatAvatarContainer(avatarContainer);
             avatarContainer.setActionBar(actionBar);
         } else if (chatMode == MODE_WELCOME_MESSAGES) {
@@ -10221,8 +10230,17 @@ public class ChatActivity extends BaseFragment implements
         return chatMode == MODE_SCHEDULED || isComments || isSidebarAttach();
     }
 
+    /** Own: the header of iOS, back - name - avatar. The avatar is in the place of the menu button, the menu opens by a long press. */
+    private boolean ownHeader;
+
+    private boolean isOwnHeader() {
+        return app.atomicgram.core.OwnGlass.active() && chatMode == 0 && !inPreviewMode && !inBubbleMode && !isInsideContainer && parentChatActivity == null
+            && threadMessageId == 0 && !isReport() && startLoadFromDate == 0 && !UserObject.isReplyUser(currentUser) && !UserObject.isBotForum(currentUser)
+            && !ChatObject.isForum(currentChat) && !ChatObject.isMonoForum(currentChat);
+    }
+
     private boolean isSidebarAttach() {
-        return topicsPanelItem != null && isTopicsSidebarEnabled();
+        return ownHeader || topicsPanelItem != null && isTopicsSidebarEnabled();
     }
 
     private boolean lastSidebarAttach;
@@ -25314,7 +25332,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
+                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode && !ownHeader;
                     if (userInfo.phone_calls_available) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
@@ -31259,7 +31277,7 @@ public class ChatActivity extends BaseFragment implements
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
-                showAudioCallAsIcon = !inPreviewMode;
+                showAudioCallAsIcon = !inPreviewMode && !ownHeader;
                 audioCallIconItem.setVisibility(View.VISIBLE);
             } else {
                 showAudioCallAsIcon = false;
