@@ -128,6 +128,26 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    /** Own: in the shrunk bar only the icon is left, in the middle. */
+    private float shrink;
+
+    public void setShrink(float factor) {
+        if (shrink != factor) {
+            shrink = factor;
+            final float down = shrinkOffset();
+            textView.setAlpha(Math.max(0, 1 - factor * 2));
+            imageView.setTranslationY(down);
+            if (backupImageView != null) {
+                backupImageView.setTranslationY(down);
+            }
+            invalidate();
+        }
+    }
+
+    private float shrinkOffset() {
+        return shrink * (getHeight() / 2f - dp(16));
+    }
+
     private static final RectF tmpRectF = new RectF();
 
     private boolean hasGestureSelectedOverride;
@@ -151,8 +171,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
-            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
+        if (selectedFactor > 0 && !skipDrawSelector && shrink < 1) {
+            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor) * (1 - Math.max(0, Math.min(1, shrink)));
 
             paintCounterBackground.setColor(app.atomicgram.core.OwnMaterial.active() ? Theme.multAlpha(Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider), alpha) : app.atomicgram.core.OwnGlass.chosenTab(Theme.multAlpha(colorSelected, 0.09f * alpha), alpha));
             tmpRectF.set(0, 0, viewWidth, getHeight());
@@ -177,7 +197,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
             final float gap = dpf2(1.33f);
             final float cx = viewWidth / 2f + dpf2(11);
-            final float cy = dpf2(10);
+            final float cy = dpf2(10) + shrinkOffset();
             final float height = dpf2(16);
             final float width = Math.max(height, counter.getCurrentWidth() + dp(8));
             final float rOuter = dpf2(9.333f);

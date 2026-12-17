@@ -56,7 +56,9 @@ public final class OwnGlass {
         if (alpha < 0x99 || alpha == 0xFF || !active() || !SharedConfig.chatBlurEnabled()) {
             return color;
         }
-        return color & 0x00FFFFFF | Math.round(alpha * 0.68f) << 24;
+        // over black there is nothing to bend: the body of the glass has to be seen itself
+        final int body = Math.max(Color.red(color), Math.max(Color.green(color), Color.blue(color))) < 0x2C ? 0x2C2C2E : color & 0x00FFFFFF;
+        return body | Math.round(alpha * 0.68f) << 24;
     }
 
     /** The light on the edge, only where a panel has an edge. */
@@ -101,6 +103,12 @@ public final class OwnGlass {
     private static final float[] cardRadii = new float[8];
 
     private static final int CARD = 0xFF1C1C1E;
+
+    /** Buttons of a profile: light over whatever is under them, also over the colour a person has chosen. */
+    public static void button(Canvas canvas, RectF rect, float radius, float alpha) {
+        cardPaint.setColor(Color.argb(Math.round(0x20 * Math.max(0, Math.min(1, alpha))), 255, 255, 255));
+        canvas.drawRoundRect(rect, radius, radius, cardPaint);
+    }
 
     /** Cards of the settings and of the profile, its buttons: flat, glass is only what floats over the content. */
     public static void card(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {

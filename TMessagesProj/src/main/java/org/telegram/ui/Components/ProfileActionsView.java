@@ -157,7 +157,7 @@ public class ProfileActionsView extends View {
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
         if (app.atomicgram.core.OwnGlass.active()) { // Own
-            app.atomicgram.core.OwnGlass.card(canvas, rect, radius, radius, alpha);
+            app.atomicgram.core.OwnGlass.button(canvas, rect, radius, alpha);
         }
     }
 

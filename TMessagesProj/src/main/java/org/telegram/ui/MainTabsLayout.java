@@ -8,6 +8,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -46,6 +47,50 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (getBackground() instanceof BlurredBackgroundDrawable) shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
     }
 
+
+    /** Own: shrinks to a circle with the chosen tab, see OwnTabs. Only drawing changes, the layout stays. */
+    private final BoolAnimator shrinkAnimator = new BoolAnimator(1, (id, factor, fraction, callee) -> applyShrink(), CubicBezierInterpolator.EASE_OUT_QUINT, 460);
+
+    public void setShrunk(boolean shrunk) {
+        if (shrinkAnimator.getValue() != shrunk) {
+            shrinkAnimator.setValue(shrunk, true);
+        }
+    }
+
+    private boolean shrinkApplied;
+
+    private void applyShrink() {
+        final float factor = shrinkAnimator.getFloatValue();
+        if (factor == 0 && !shrinkApplied) {
+            return;
+        }
+        shrinkApplied = factor > 0;
+        final Drawable background = getBackground();
+        if (background != null && getWidth() > 0) {
+            background.setBounds(0, 0, Math.round(lerp(getWidth(), Math.min(getWidth(), getHeight()), factor)), getHeight());
+        }
+        for (int a = 0, N = getEntriesCount(); a < N; a++) {
+            final ListAnimator.Entry<Holder> entry = getEntry(a);
+            final GlassTabView tab = (GlassTabView) entry.item.view;
+            final float left = getPaddingLeft() + entry.getRectF().left;
+            if (tab.isTabSelected()) {
+                final float shift = getHeight() / 2f - (left + entry.getRectF().width() / 2f);
+                tab.setTranslationX(left - tab.getLeft() + shift * factor);
+                tab.setAlpha(entry.getVisibility());
+            } else {
+                tab.setTranslationX(left - tab.getLeft());
+                tab.setAlpha(entry.getVisibility() * Math.max(0, 1 - factor * 2));
+            }
+            tab.setShrink(factor);
+        }
+        invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        app.atomicgram.core.OwnTabs.attached(this);
+    }
 
     private final Theme.ResourcesProvider resourcesProvider;
 
@@ -243,12 +288,18 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         checkVisualWidth();
+        if (shrinkApplied) {
+            post(this::applyShrink); // Own: after the view has given its whole size to the background
+        }
     }
 
     @Override
     protected void onItemsChanged() {
         super.onItemsChanged();
         checkVisualWidth();
+        if (shrinkApplied) {
+            applyShrink(); // Own
+        }
     }
 
     private void checkVisualWidth() {
@@ -267,6 +318,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
     public void setTabSelected(View tab, boolean animated) {
+        setShrunk(false); // Own
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof GlassTabView) {
@@ -616,10 +668,21 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { // Own: a touch of the circle only opens the bar
+            growsByTouch = shrinkAnimator.getValue();
+        }
+        if (growsByTouch) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP && ev.getX() < getHeight()) {
+                setShrunk(false);
+            }
+            return ev.getX() < getHeight();
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }
 
+
+    private boolean growsByTouch;
 
     private static float clampXToChildrenCenters(float x, ViewGroup parent) {
         if (parent == null || parent.getChildCount() == 0) {
