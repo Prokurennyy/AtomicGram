@@ -99,6 +99,7 @@ public final class OwnGlass {
     private static Shader[] fillShaders;
     private static Shader rimShader;
     private static Paint glowPaint;
+    private static final int GLOW_STEPS = 6, GLOW_ALPHA = 3;
     private static final Matrix matrix = new Matrix();
     private static final Path cardPath = new Path();
     private static final float[] cardRadii = new float[8];
@@ -113,7 +114,7 @@ public final class OwnGlass {
             fillPaints[i] = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
             fillPaints[i].setShader(fillShaders[i]);
         }
-        rimShader = new LinearGradient(0, 0, 0, 1, new int[] {0xB3FFFFFF, 0x1FFFFFFF, 0x17FFFFFF, 0x61FFFFFF},
+        rimShader = new LinearGradient(0, 0, 0, 1, new int[] {0x8CFFFFFF, 0x1FFFFFFF, 0x17FFFFFF, 0x46FFFFFF},
             new float[] {0f, 0.38f, 0.62f, 1f}, Shader.TileMode.CLAMP);
         rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         rimPaint.setStyle(Paint.Style.STROKE);
@@ -144,12 +145,12 @@ public final class OwnGlass {
 
         canvas.save();
         canvas.clipPath(path);
-        glowPaint.setColor(0x0DFFFFFF);
-        glowPaint.setAlpha(0x0D * a / 255);
-        glowPaint.setStrokeWidth(AndroidUtilities.dpf2(12f));
-        canvas.drawPath(path, glowPaint);
-        glowPaint.setStrokeWidth(AndroidUtilities.dpf2(6f));
-        canvas.drawPath(path, glowPaint);
+        glowPaint.setColor(0xFFFFFFFF);
+        glowPaint.setAlpha(GLOW_ALPHA * a / 255);
+        for (int i = GLOW_STEPS; i > 0; i--) { // many faint lines: two strong ones looked like frames
+            glowPaint.setStrokeWidth(AndroidUtilities.dpf2(2.5f * i));
+            canvas.drawPath(path, glowPaint);
+        }
         fit(rimShader, rimPaint, top, bottom - top);
         rimPaint.setAlpha(a);
         canvas.drawPath(path, rimPaint);
@@ -186,6 +187,18 @@ public final class OwnGlass {
         }
         smokeRect.set(0, 0, list.getWidth(), list.getHeight());
         canvas.drawBitmap(listSmoke, null, smokeRect, smokePaint);
+    }
+
+    private static final Paint screenPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    /** The whole screen of a profile: its header, its rows and its media are over one picture, without seams. */
+    public static void drawScreen(Canvas canvas, View screen, float alpha) {
+        if (alpha <= 0 || screen == null || screen.getWidth() <= 0 || !active()) {
+            return;
+        }
+        screenPaint.setAlpha(Math.round(255 * Math.min(1, alpha)));
+        smokeRect.set(0, 0, screen.getWidth(), screen.getHeight());
+        canvas.drawBitmap(smoke(), null, smokeRect, screenPaint);
     }
 
     /** True once: the app starts with our theme, later the choice is the user's. */

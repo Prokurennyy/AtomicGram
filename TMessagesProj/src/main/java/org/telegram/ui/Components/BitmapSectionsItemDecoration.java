@@ -168,7 +168,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
             if (drawBackground) {
                 canvas.drawRect(0.0f, 0.0f, parent.getWidth(), parent.getHeight(), backgroundPaint);
             }
-            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent);
+            if (!parent.ownScreenSmoke) app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent);
             drawSectionsBackgrounds(canvas);
             return;
         }
@@ -211,7 +211,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         try {
             canvas.clipRect(position);
             capturingSections = true;
-            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
+            if (!parent.ownScreenSmoke) app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
             drawSectionsBackgrounds(canvas);
         } finally {
             capturingSections = false;

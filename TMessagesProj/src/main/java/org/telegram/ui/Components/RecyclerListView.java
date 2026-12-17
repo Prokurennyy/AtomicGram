@@ -98,6 +98,9 @@ import java.util.Objects;
 
 @SuppressWarnings("JavaReflectionMemberAccess")
 public class RecyclerListView extends RecyclerView implements IBlur3Capture {
+
+    /** Own: the screen draws the smoke itself, under everything. */
+    public boolean ownScreenSmoke;
     public final static int SECTIONS_TYPE_SIMPLE = 0,
             SECTIONS_TYPE_STICKY_HEADERS = 1,
             SECTIONS_TYPE_DATE = 2,
@@ -3674,7 +3677,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         @Override
         public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
             if (parent instanceof RecyclerListView) {
-                app.atomicgram.core.OwnGlass.drawSmoke(c, parent); // Own
+                if (!((RecyclerListView) parent).ownScreenSmoke) app.atomicgram.core.OwnGlass.drawSmoke(c, parent); // Own
                 ((RecyclerListView) parent).drawSectionsBackgrounds(c);
             }
         }
@@ -3688,7 +3691,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void capture(Canvas canvas, RectF position) {
             canvas.save();
             canvas.clipRect(position);
-            app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
+            if (!parent.ownScreenSmoke) app.atomicgram.core.OwnGlass.drawSmoke(canvas, parent); // Own
             parent.drawSectionsBackgrounds(canvas);
             canvas.restore();
         }
