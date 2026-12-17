@@ -92,7 +92,10 @@ put(0xfff2f2f2, 'chats_unreadCounter featuredStickers_addButton chats_onlineCirc
 put(0xffd0d0d0, 'featuredStickers_addButtonPressed')
 put(0xff0a0a0a, 'chats_unreadCounterText featuredStickers_buttonText featuredStickers_buttonProgress')
 put(0xff6e6e6e, 'chats_unreadCounterMuted')
-put(0xff5c5c5c, 'chat_messagePanelSend chat_messagePanelVoiceBackground chat_goDownButtonCounterBackground chats_actionBackground')
+put(0xff5c5c5c, 'chat_messagePanelSend chat_messagePanelVoiceBackground chat_goDownButtonCounterBackground')
+put(0xfff2f2f2, 'chats_actionBackground checkbox dialogRoundCheckBox checkboxSquareBackground dialogCheckboxSquareBackground')
+put(0xffd0d0d0, 'chats_actionPressedBackground')
+put(0xff0a0a0a, 'chats_actionIcon checkboxCheck dialogRoundCheckBoxCheck checkboxSquareCheck dialogCheckboxSquareCheck')
 
 
 def over(top, bottom):
@@ -113,7 +116,8 @@ for fg, bg, need in [(k, 'chat_outBubble', 3 if re.search('Line|Seekbar|Progress
         ('windowBackgroundWhiteBlackText', 'windowBackgroundWhite', 7), ('windowBackgroundWhiteGrayText2', 'windowBackgroundWhite', 4.5),
         ('windowBackgroundWhiteBlueText', 'windowBackgroundWhite', 4.5), ('chats_message', 'windowBackgroundWhite', 4.5), ('chats_name', 'windowBackgroundWhite', 7),
         ('chats_date', 'windowBackgroundWhite', 4), ('chats_unreadCounterText', 'chats_unreadCounter', 7), ('featuredStickers_buttonText', 'featuredStickers_addButton', 7),
-        ('actionBarDefaultTitle', 'actionBarDefault', 7), ('actionBarDefaultSubtitle', 'actionBarDefault', 4.5), ('dialogTextBlack', 'dialogBackground', 7),
+        ('chats_actionIcon', 'chats_actionBackground', 7), ('chats_actionIcon', 'featuredStickers_addButton', 7), ('checkboxCheck', 'checkbox', 7), ('dialogRoundCheckBoxCheck', 'dialogRoundCheckBox', 7),
+        ('checkboxSquareCheck', 'checkboxSquareBackground', 7), ('actionBarDefaultTitle', 'actionBarDefault', 7), ('actionBarDefaultSubtitle', 'actionBarDefault', 4.5), ('dialogTextBlack', 'dialogBackground', 7),
         ('dialogTextBlue2', 'dialogBackground', 4.5), ('chat_messageTextIn', 'chat_inBubble', 7), ('chat_messageTextOut', 'chat_outBubble', 7)]:
     if fg not in theme:
         print('no key', fg)

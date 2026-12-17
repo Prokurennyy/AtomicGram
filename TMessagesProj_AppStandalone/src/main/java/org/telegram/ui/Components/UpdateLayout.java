@@ -82,13 +82,13 @@ public class UpdateLayout extends IUpdateLayout {
         };
         updateTextView.setTextSize(dp(15));
         updateTextView.setTypeface(AndroidUtilities.bold());
-        updateTextView.setTextColor(0xffffffff);
+        updateTextView.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         updateTextView.setGravity(Gravity.CENTER);
         updateLayout.addView(updateTextView, LayoutHelper.createFrameMatchParent());
         updateTextView.setText(LocaleController.getString(R.string.AppUpdateBeta), false);
 
         updateLayoutIcon = new RadialProgress2(updateTextView);
-        updateLayoutIcon.setColors(0xffffffff, 0xffffffff, Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButton));
+        updateLayoutIcon.setColors(Theme.getColor(Theme.key_featuredStickers_buttonText), Theme.getColor(Theme.key_featuredStickers_buttonText), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButton));
         updateLayoutIcon.setProgressRect(0, 0, dp(22), dp(22));
         updateLayoutIcon.setCircleRadius(dp(11));
         updateLayoutIcon.setAsMini();

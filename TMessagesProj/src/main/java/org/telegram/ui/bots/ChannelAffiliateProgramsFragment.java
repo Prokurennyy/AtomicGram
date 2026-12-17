@@ -722,7 +722,7 @@ public class ChannelAffiliateProgramsFragment extends GradientHeaderActivity imp
         badge2.setTypeface(AndroidUtilities.bold());
         badge2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
         badge2.setPadding(dp(5.33f), 0, dp(5.33f), 0);
-        badge2.setTextColor(Color.WHITE);
+        badge2.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         badge2.setGravity(Gravity.CENTER);
         SpannableString sb = new SpannableString("s " + percents(bot.commission_permille));
         ColoredImageSpan span = new ColoredImageSpan(R.drawable.msg_link_1);
