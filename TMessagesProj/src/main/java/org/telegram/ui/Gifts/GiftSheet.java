@@ -2113,7 +2113,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             if (backdrop != null) {
                 pinnedView.setBackground(Theme.createCircleDrawable(dp(20), Theme.adaptHSV(backdrop.center_color | 0xFF000000, +0.1f, -0.2f)));
             } else {
-                ThemeBind.fillBackground(pinnedView, Theme.createCircleDrawable(dp(20), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+                ThemeBind.fillBackground(pinnedView, Theme.createCircleDrawable(dp(20), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
             }
 
             imageViewLayoutParams.gravity = Gravity.CENTER;

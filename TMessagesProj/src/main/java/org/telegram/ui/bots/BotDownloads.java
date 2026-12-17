@@ -401,7 +401,7 @@ public class BotDownloads {
 
         final ImageView imageView = new ImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
-        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(44), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
+        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(44), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton))), ThemeBind.of(Theme.key_featuredStickers_addButton));
         imageView.setImageResource(R.drawable.msg_round_file_s);
         layout.addView(imageView, LayoutHelper.createLinear(44, 44, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
 

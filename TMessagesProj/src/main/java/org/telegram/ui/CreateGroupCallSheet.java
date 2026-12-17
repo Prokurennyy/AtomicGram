@@ -83,7 +83,7 @@ public class CreateGroupCallSheet extends BottomSheetWithRecyclerListView {
         closeButton.setOnClickListener(v -> dismiss());
 
         final FrameLayout imageBackgroundView = new FrameLayout(context);
-        ThemeBind.fillBackground(imageBackgroundView, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+        ThemeBind.fillBackground(imageBackgroundView, Theme.createCircleDrawable(dp(80), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         final ImageView imageView = new ImageView(context);
         imageView.setImageResource(R.drawable.filled_calls_users);
         imageBackgroundView.addView(imageView, LayoutHelper.createFrame(56, 56, Gravity.CENTER));

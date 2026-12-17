@@ -515,7 +515,7 @@ public class BusinessLinksActivity extends UniversalFragment implements Notifica
             imageView.setImageResource(R.drawable.msg_limit_links);
             imageView.setPadding(dp(9), dp(9), dp(9), dp(9));
             imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
-            ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(36), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
+            ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(36), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton))), ThemeBind.of(Theme.key_featuredStickers_addButton));
             imageView.setOnClickListener(view -> {
                 if (businessLink != null) {
                     AndroidUtilities.addToClipboard(businessLink.link);

@@ -1617,7 +1617,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         imageView.setScaleType(ImageView.ScaleType.CENTER);
         imageView.setImageResource(R.drawable.large_monetize);
         imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
-        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+        ThemeBind.fillBackground(imageView, Theme.createCircleDrawable(dp(80), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         layout.addView(imageView, LayoutHelper.createLinear(80, 80, Gravity.CENTER_HORIZONTAL, 0, 16, 0, 16));
 
         TextView textView = new TextView(context);

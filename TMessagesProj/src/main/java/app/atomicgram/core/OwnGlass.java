@@ -2,10 +2,16 @@ package app.atomicgram.core;
 
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
+import android.view.View;
+
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
@@ -25,6 +31,10 @@ public final class OwnGlass {
 
     private static final int SMOKE_W = 270, SMOKE_H = 600;
     private static Bitmap smoke;
+    private static Bitmap listSmoke;
+    private static final Rect smokeRect = new Rect();
+    private static final Paint smokePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private static Paint rimPaint;
 
     private OwnGlass() {}
 
@@ -49,6 +59,50 @@ public final class OwnGlass {
 
     public static int edgeBottom(int color) {
         return Color.alpha(color) != 0 && active() ? 0x30FFFFFF : color;
+    }
+
+    /** Circles with a white sign on them: the white of our buttons would hide it. */
+    public static int circle(int color) {
+        return active() ? 0xFF4A4A4A : color;
+    }
+
+    /** Coloured plates of the settings, the sign on them is white. */
+    public static int icon(int color, boolean top) {
+        return active() ? top ? 0xFF3E3E3E : 0xFF272727 : color;
+    }
+
+    /** The edge of a message. */
+    public static Paint rim(int alpha) {
+        if (rimPaint == null) {
+            rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(AndroidUtilities.dpf2(0.6f));
+        }
+        rimPaint.setColor(Math.round(0x30 * alpha / 255f) << 24 | 0xFFFFFF);
+        return rimPaint;
+    }
+
+    /** Behind the list of chats: only light over its own colour, nothing at the top where the header is plain. */
+    public static void drawSmoke(Canvas canvas, View list) {
+        if (!active() || list.getWidth() <= 0) {
+            return;
+        }
+        if (listSmoke == null) {
+            final int w = 135, h = 300;
+            final int[] pixels = new int[w * h];
+            for (int y = 0, i = 0; y < h; y++) {
+                for (int x = 0; x < w; x++, i++) {
+                    final float u = x / (float) w, v = y / (float) h;
+                    pixels[i] = Math.round(34 * puff(u - 0.06f, v - 0.50f, 0.62f, 0.26f) + 62 * puff(u - 0.80f, v - 0.94f, 0.80f, 0.30f)) << 24 | 0xFFFFFF;
+                }
+            }
+            final Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            bitmap.setPremultiplied(true);
+            bitmap.setPixels(pixels, 0, w, 0, 0, w, h);
+            listSmoke = bitmap;
+        }
+        smokeRect.set(0, 0, list.getWidth(), list.getHeight());
+        canvas.drawBitmap(listSmoke, null, smokeRect, smokePaint);
     }
 
     /** True once: the app starts with our theme, later the choice is the user's. */

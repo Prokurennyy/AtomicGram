@@ -835,7 +835,7 @@ public class WalletSendSelectSender extends UniversalFragment {
         final ImageView avatar = new ImageView(getContext());
         addressResultAvatar = avatar;
         avatar.setImageDrawable(new CombinedDrawable(
-                addressResultCircle = Theme.createCircleDrawable(dp(46), getThemedColor(Theme.key_featuredStickers_addButton)),
+                addressResultCircle = Theme.createCircleDrawable(dp(46), app.atomicgram.core.OwnGlass.circle(getThemedColor(Theme.key_featuredStickers_addButton))),
                 getContext().getResources().getDrawable(R.drawable.menu_gram_24).mutate()
         ));
         row.addView(avatar, LayoutHelper.createFrame(46, 46, start | Gravity.CENTER_VERTICAL, rtl ? 0 : 11, 0, rtl ? 11 : 0, 0));

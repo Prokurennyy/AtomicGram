@@ -63,7 +63,7 @@ public class FragmentUsernameBottomSheet {
         layout.setPadding(dp(16), 0, dp(16), 0);
 
         FrameLayout imageContainerView = new FrameLayout(context);
-        ThemeBind.fillBackground(imageContainerView, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+        ThemeBind.fillBackground(imageContainerView, Theme.createCircleDrawable(dp(80), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         layout.addView(imageContainerView, LayoutHelper.createLinear(80, 80, Gravity.CENTER_HORIZONTAL, 0, 16, 0, 16));
 
         RLottieImageView imageView = new RLottieImageView(context);

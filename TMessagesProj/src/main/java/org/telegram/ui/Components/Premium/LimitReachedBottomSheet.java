@@ -2036,7 +2036,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 ImageView imageView = new ImageView(context);
                 imageView.setImageDrawable(ContextCompat.getDrawable(getContext(), R.drawable.large_boosts));
                 frameLayout.addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-                ThemeBind.fillBackground(frameLayout, Theme.createCircleDrawable(dp(79), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
+                ThemeBind.fillBackground(frameLayout, Theme.createCircleDrawable(dp(79), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton))), ThemeBind.of(Theme.key_featuredStickers_addButton));
                 addView(frameLayout, LayoutHelper.createLinear(79, 79, Gravity.CENTER_HORIZONTAL, 0, 23, 0, 0));
             }
 

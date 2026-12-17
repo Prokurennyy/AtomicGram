@@ -60,7 +60,7 @@ public class NotificationPermissionDialog extends BottomSheet implements Notific
         rLottieImageView.setScaleType(ImageView.ScaleType.CENTER);
         rLottieImageView.setAnimation(R.raw.silent_unmute, 46, 46);
         rLottieImageView.playAnimation();
-        ThemeBind.fillBackground(rLottieImageView, Theme.createCircleDrawable(AndroidUtilities.dp(72), Theme.getColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton));
+        ThemeBind.fillBackground(rLottieImageView, Theme.createCircleDrawable(AndroidUtilities.dp(72), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton))), ThemeBind.of(Theme.key_featuredStickers_addButton));
         block.addView(rLottieImageView, LayoutHelper.createFrame(72, 72, Gravity.CENTER));
         block.addView(counterView = new CounterView(context), LayoutHelper.createFrame(64, 32, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 29, 16, 0, 0));
         counterView.setCount(0);

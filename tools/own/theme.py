@@ -67,7 +67,8 @@ def put(value, keys):
         theme[k] = value
 
 
-put(0xff0a0a0a, 'windowBackgroundWhite chat_wallpaper actionBarDefault')
+put(0xff0e0e0e, 'windowBackgroundWhite')
+put(0xff0a0a0a, 'chat_wallpaper actionBarDefault')
 put(0xff000000, 'windowBackgroundGray')
 put(0xff151515, 'dialogBackground chat_messagePanelBackground chat_topPanelBackground glass_targetMainTabs glass_targetMainTopPanel actionBarDefaultSubmenuBackground')
 put(0xffe6e6e6, 'glass_defaultIcon glass_defaultText glass_tabUnselected')

@@ -1736,7 +1736,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         layout.setOrientation(LinearLayout.VERTICAL);
 
         final FrameLayout topView = new FrameLayout(context);
-        ThemeBind.fillBackground(topView, Theme.createCircleDrawable(dp(64), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+        ThemeBind.fillBackground(topView, Theme.createCircleDrawable(dp(64), app.atomicgram.core.OwnGlass.circle(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         layout.addView(topView, LayoutHelper.createLinear(64, 64, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 6, 0, 0));
 
         final RLottieImageView imageView = new RLottieImageView(context);

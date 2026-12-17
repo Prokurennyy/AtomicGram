@@ -47,6 +47,9 @@ public class ViewGroupPartRenderer implements IBlur3Capture {
         canvas.save();
         canvas.clipRect(position);
         canvas.translate(tmpDrawListViewPointF.x, tmpDrawListViewPointF.y);
+        if (listView instanceof org.telegram.ui.DialogsActivity.DialogsRecyclerView) {
+            app.atomicgram.core.OwnGlass.drawSmoke(canvas, listView); // Own: the same smoke under the glass
+        }
 
         if (listView instanceof IBlur3Capture && !ignoreBlurCap) {
             IBlur3Capture capture = (IBlur3Capture) listView;
