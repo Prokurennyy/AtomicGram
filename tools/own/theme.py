@@ -95,7 +95,7 @@ put(0xff6e6e6e, 'chats_unreadCounterMuted')
 put(0xff5c5c5c, 'chat_messagePanelSend chat_messagePanelVoiceBackground chat_goDownButtonCounterBackground')
 put(0xfff2f2f2, 'chats_actionBackground checkbox dialogRoundCheckBox checkboxSquareBackground dialogCheckboxSquareBackground')
 put(0xffd0d0d0, 'chats_actionPressedBackground')
-put(0xff0a0a0a, 'chats_actionIcon checkboxCheck dialogRoundCheckBoxCheck checkboxSquareCheck dialogCheckboxSquareCheck')
+put(0xff0a0a0a, 'chats_actionIcon checkboxCheck dialogRoundCheckBoxCheck checkboxSquareCheck dialogCheckboxSquareCheck chat_attachCheckBoxCheck dialogFloatingIcon')
 
 
 def over(top, bottom):
