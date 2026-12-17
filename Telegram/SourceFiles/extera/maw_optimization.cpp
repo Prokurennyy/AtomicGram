@@ -1004,9 +1004,14 @@ void BuildSectionContent(
 	{
 		static constexpr auto kMinRam = 200;
 		static constexpr auto kMaxRam = 2048;
+		const auto initVal = std::clamp(
+			Extera::Int(u"maw_ram_limit_mb"_q) > 0 ? Extera::Int(u"maw_ram_limit_mb"_q) : 512,
+			kMinRam,
+			kMaxRam);
+		const auto previewVal = content->lifetime().make_state<rpl::variable<int>>(initVal);
 		Ui::AddSubsectionTitle(
 			content,
-			Extera::Config::Instance().intChanges(u"maw_ram_limit_mb"_q)
+			previewVal->value()
 			| rpl::map([](int v) {
 				const auto clamped = std::clamp(v > 0 ? v : 512, kMinRam, kMaxRam);
 				return u"Лимит памяти: "_q + QString::number(clamped) + u" МБ"_q;
@@ -1015,28 +1020,31 @@ void BuildSectionContent(
 			object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
 			st::settingsBigScalePadding);
 		slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
-		const auto initVal = std::clamp(
-			Extera::Int(u"maw_ram_limit_mb"_q) > 0 ? Extera::Int(u"maw_ram_limit_mb"_q) : 512,
-			kMinRam,
-			kMaxRam);
 		slider->setValue(float64(initVal - kMinRam) / (kMaxRam - kMinRam));
 
 		Extera::Config::Instance().intChanges(u"maw_ram_limit_mb"_q)
 		| rpl::on_next([=](int v) {
 			const auto clamped = std::clamp(v > 0 ? v : 512, kMinRam, kMaxRam);
+			*previewVal = clamped;
 			slider->setValue(float64(clamped - kMinRam) / (kMaxRam - kMinRam));
 		}, slider->lifetime());
 
-		const auto applySlider = [=](float64 progress, bool finished) {
+		const auto snapRam = [=](float64 progress) {
 			const auto raw = kMinRam + int(std::round(progress * (kMaxRam - kMinRam)));
-			const auto snapped = std::clamp(((raw + 8) / 16) * 16, kMinRam, kMaxRam);
-			Extera::Config::Instance().setInt(u"maw_ram_limit_mb"_q, snapped);
-			if (finished) {
+			return std::clamp(((raw + 8) / 16) * 16, kMinRam, kMaxRam);
+		};
+		slider->setChangeProgressCallback([=](float64 p) {
+			*previewVal = snapRam(p);
+		});
+		slider->setChangeFinishedCallback([=](float64 p) {
+			const auto snapped = snapRam(p);
+			*previewVal = snapped;
+			if (Extera::Int(u"maw_ram_limit_mb"_q) != snapped) {
+				Extera::Config::Instance().setInt(u"maw_ram_limit_mb"_q, snapped);
+			} else {
 				Core::SyncRamLimiterConfig();
 			}
-		};
-		slider->setChangeProgressCallback([=](float64 p) { applySlider(p, false); });
-		slider->setChangeFinishedCallback([=](float64 p) { applySlider(p, true); });
+		});
 	}
 
 	if (!Own::Policy::IsLocked(u"maw_ram_limiter_hard"_q)) {
@@ -1244,9 +1252,11 @@ void BuildSectionContent(
 			int maxVal,
 			const QString &suffix,
 			bool invalidateGlass) {
+		const auto cur = std::clamp(Extera::Int(key), minVal, maxVal);
+		const auto previewVal = content->lifetime().make_state<rpl::variable<int>>(cur);
 		Ui::AddSubsectionTitle(
 			content,
-			Extera::Config::Instance().intChanges(key)
+			previewVal->value()
 			| rpl::map([=](int v) {
 				return title + u": "_q
 					+ QString::number(std::clamp(v, minVal, maxVal))
@@ -1256,28 +1266,32 @@ void BuildSectionContent(
 			object_ptr<Ui::MediaSlider>(content, st::defaultContinuousSlider),
 			st::settingsBigScalePadding);
 		slider->resize(slider->width(), st::defaultContinuousSlider.seekSize.height());
-		const auto cur = std::clamp(Extera::Int(key), minVal, maxVal);
 		slider->setValue(float64(cur - minVal) / std::max(1, maxVal - minVal));
 
 		Extera::Config::Instance().intChanges(key)
 		| rpl::on_next([=](int v) {
 			const auto clamped = std::clamp(v, minVal, maxVal);
+			*previewVal = clamped;
 			slider->setValue(float64(clamped - minVal) / std::max(1, maxVal - minVal));
 		}, slider->lifetime());
 
-		const auto apply = [=](float64 progress, bool finished) {
-			const auto val = minVal + int(std::round(progress * (maxVal - minVal)));
+		slider->setChangeProgressCallback([=](float64 p) {
+			const auto val = minVal + int(std::round(p * (maxVal - minVal)));
+			*previewVal = std::clamp(val, minVal, maxVal);
+		});
+		slider->setChangeFinishedCallback([=](float64 p) {
+			const auto val = std::clamp(
+				minVal + int(std::round(p * (maxVal - minVal))),
+				minVal,
+				maxVal);
+			*previewVal = val;
 			Extera::Config::Instance().setInt(key, val);
-			if (finished) {
-				if (invalidateGlass) {
-					Maw::Glass::InvalidateCache();
-				}
-				Maw::Glass::SyncMd3Palette();
-				RepaintAllWindows();
+			if (invalidateGlass) {
+				Maw::Glass::InvalidateCache();
 			}
-		};
-		slider->setChangeProgressCallback([=](float64 p) { apply(p, false); });
-		slider->setChangeFinishedCallback([=](float64 p) { apply(p, true); });
+			Maw::Glass::SyncMd3Palette();
+			RepaintAllWindows();
+		});
 	};
 
 	Ui::AddDivider(content);

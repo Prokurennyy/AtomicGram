@@ -131,6 +131,9 @@ State &Instance() {
 }
 
 void DisableOurProxyIfActive() {
+	if (!Core::IsAppLaunched()) {
+		return;
+	}
 	const auto &settings = Core::App().settings().proxy();
 	if (settings.isEnabled() && IsOurs(settings.selected())) {
 		Core::App().setCurrentProxy(
@@ -167,9 +170,11 @@ void ProbeReady(QProcess *process, int port, quint64 gen) {
 			st.readyTimer->cancel();
 		}
 		st.restarts = 0;
-		Core::App().setCurrentProxy(
-			st.proxy,
-			MTP::ProxyData::Settings::Enabled);
+		if (Core::IsAppLaunched()) {
+			Core::App().setCurrentProxy(
+				st.proxy,
+				MTP::ProxyData::Settings::Enabled);
+		}
 	});
 	QObject::connect(sock, &QTcpSocket::errorOccurred, process, [=](QAbstractSocket::SocketError) {
 		Instance().probing = false;
@@ -355,6 +360,8 @@ void Launch() {
 	process->start();
 }
 
+} // namespace
+
 void Stop() {
 	auto &state = Instance();
 	state.stopping = true;
@@ -367,14 +374,13 @@ void Stop() {
 		state.restartTimer->cancel();
 	}
 	if (const auto process = base::take(state.process)) {
+		process->disconnect();
 		process->kill();
 		process->waitForFinished(1000);
 		process->deleteLater();
 	}
 	DisableOurProxyIfActive();
 }
-
-} // namespace
 
 bool Available() {
 	return QFile::exists(Interpreter()) && QFile::exists(Script());
@@ -385,6 +391,14 @@ bool Enabled() {
 }
 
 void Start() {
+	static auto quitHooked = false;
+	if (!quitHooked && QCoreApplication::instance()) {
+		quitHooked = true;
+		QObject::connect(
+			QCoreApplication::instance(),
+			&QCoreApplication::aboutToQuit,
+			[] { Stop(); });
+	}
 	if (Enabled()) {
 		Instance().restarts = 0;
 		Instance().useFallbackInterpreter = false;

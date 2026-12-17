@@ -149,12 +149,20 @@ void Fail(const QString &reason) {
 	return QCoreApplication::applicationDirPath() + u"/.maw_update_failed"_q;
 }
 
+[[nodiscard]] QJsonObject ReadJsonObjectStrippingBom(QFile &file) {
+	auto raw = file.readAll();
+	if (raw.startsWith("\xEF\xBB\xBF")) {
+		raw.remove(0, 3);
+	}
+	return QJsonDocument::fromJson(raw).object();
+}
+
 void ConsumePendingUpdateMarkers() {
 	const auto appliedPath = AppliedMarkerPath();
 	if (QFile::exists(appliedPath)) {
 		auto file = QFile(appliedPath);
 		if (file.open(QIODevice::ReadOnly)) {
-			const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+			const auto obj = ReadJsonObjectStrippingBom(file);
 			file.close();
 			const auto tag = obj.value(u"tag"_q).toString().trimmed();
 			if (!tag.isEmpty()) {
@@ -169,7 +177,7 @@ void ConsumePendingUpdateMarkers() {
 	if (QFile::exists(pendingSetupPath)) {
 		auto file = QFile(pendingSetupPath);
 		if (file.open(QIODevice::ReadOnly)) {
-			const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+			const auto obj = ReadJsonObjectStrippingBom(file);
 			file.close();
 			const auto tag = obj.value(u"tag"_q).toString().trimmed();
 			const auto prevHash = obj.value(u"exe_sha256"_q).toString().trimmed();
@@ -190,7 +198,7 @@ void ConsumePendingUpdateMarkers() {
 	if (QFile::exists(failedPath)) {
 		auto file = QFile(failedPath);
 		if (file.open(QIODevice::ReadOnly)) {
-			const auto obj = QJsonDocument::fromJson(file.readAll()).object();
+			const auto obj = ReadJsonObjectStrippingBom(file);
 			file.close();
 			const auto tag = obj.value(u"tag"_q).toString().trimmed();
 			const auto error = obj.value(u"error"_q).toString().trimmed();
@@ -486,7 +494,7 @@ bool LaunchPortableUpdater(
 		"\r\n"
 		"    $markerTmp = $MarkerPath + '.tmp'\r\n"
 		"    $markerJson = ConvertTo-Json @{ tag = $TargetTag } -Compress\r\n"
-		"    [System.IO.File]::WriteAllText($markerTmp, $markerJson, [System.Text.Encoding]::UTF8)\r\n"
+		"    [System.IO.File]::WriteAllText($markerTmp, $markerJson, (New-Object System.Text.UTF8Encoding($false)))\r\n"
 		"    Move-Item -LiteralPath $markerTmp -Destination $MarkerPath -Force\r\n"
 		"    $UpdateSucceeded = $true\r\n"
 		"} catch {\r\n"

@@ -29,6 +29,7 @@
 namespace Ui {
 
 Tooltip *TooltipInstance = nullptr;
+std::unique_ptr<Ui::Animations::Simple> TooltipShowAnim;
 
 const style::Tooltip *AbstractTooltipShower::tooltipSt() const {
 	return &st::defaultTooltip;
@@ -79,6 +80,7 @@ bool Tooltip::eventFilter(QObject *o, QEvent *e) {
 
 Tooltip::~Tooltip() {
 	if (TooltipInstance == this) {
+		TooltipShowAnim.reset();
 		TooltipInstance = nullptr;
 	}
 }
@@ -173,14 +175,19 @@ void Tooltip::popup(const QPoint &m, const QString &text, const style::Tooltip *
 
 	_hideByLeaveTimer.cancel();
 	if (anim::Expressive() && !anim::Disabled() && _useTransparency) {
-		static auto anim = Ui::Animations::Simple();
-		anim.stop();
+		if (!TooltipShowAnim) {
+			TooltipShowAnim = std::make_unique<Ui::Animations::Simple>();
+		}
+		TooltipShowAnim->stop();
 		setWindowOpacity(0.);
 		show();
-		anim.start(
+		TooltipShowAnim->start(
 			[weak = base::make_weak(this)] {
 				if (const auto strong = weak.get()) {
-					const auto v = std::clamp(anim.value(1.), 0., 1.);
+					const auto v = std::clamp(
+						TooltipShowAnim ? TooltipShowAnim->value(1.) : 1.,
+						0.,
+						1.);
 					strong->setWindowOpacity(v);
 					strong->update();
 				}
@@ -238,6 +245,7 @@ void Tooltip::Show(int32 delay, const AbstractTooltipShower *shower) {
 
 void Tooltip::Hide() {
 	if (auto instance = TooltipInstance) {
+		TooltipShowAnim.reset();
 		TooltipInstance = nullptr;
 		instance->_showTimer.cancel();
 		instance->_hideByLeaveTimer.cancel();

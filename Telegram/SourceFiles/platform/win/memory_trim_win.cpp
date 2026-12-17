@@ -51,10 +51,7 @@ double CurrentWorkingSetMb() {
 			proc,
 			reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
 			sizeof(pmc))) {
-		const auto bytes = pmc.PrivateUsage > 0
-			? pmc.PrivateUsage
-			: pmc.WorkingSetSize;
-		return double(bytes) / (1024.0 * 1024.0);
+		return double(pmc.WorkingSetSize) / (1024.0 * 1024.0);
 	}
 	return 0.0;
 }
