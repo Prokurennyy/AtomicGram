@@ -80,6 +80,17 @@ public final class VoiceRimWaves {
     /** blue, cyan, mid blue (the record gem's Night mesh palette, VoiceGem.MESH_NIGHT[0..2] in Anim; inlined: no gem here) */
     private static final int[] PAL = {0xFF2F6BFF, 0xFF33C2FF, 0xFF4A9BFF};
 
+    /** Own: in the glass the light is white like everything else, in Material 3 it has the colour of the theme. */
+    private static int pal(int i) {
+        if (app.atomicgram.core.OwnGlass.active()) {
+            return i == 0 ? 0xFFD8D8DC : i == 1 ? 0xFFFFFFFF : 0xFFAEAEB4;
+        }
+        if (app.atomicgram.core.OwnMaterial.active()) {
+            return org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chats_unreadCounter);
+        }
+        return PAL[i];
+    }
+
     private Object shader; // RuntimeShader
     private final Paint paint = new Paint();
     private float lv; // smoothed level (attack 40 ms, release 180 ms)
@@ -90,7 +101,7 @@ public final class VoiceRimWaves {
             try {
                 final RuntimeShader s = new RuntimeShader(SHADER);
                 for (int i = 0; i < 3; i++) {
-                    final int c = PAL[i];
+                    final int c = pal(i);
                     s.setFloatUniform("uC" + i, ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
                 }
                 shader = s;
@@ -267,7 +278,7 @@ public final class VoiceRimWaves {
         for (int c = 0; c < CB; c++) for (int ab = 0; ab < AB; ab++) for (int sb = 0; sb < SB; sb++) {
             final int bi = (c * AB + ab) * SB + sb, n = bucketN[bi];
             if (n == 0) continue;
-            grainPaint.setColor(PAL[c]);
+            grainPaint.setColor(pal(c));
             grainPaint.setAlpha((int) (255 * k * (ab == 2 ? .85f : ab == 1 ? .5f : .22f)));
             grainPaint.setStrokeWidth((sb == 1 ? 1.8f : .8f) * dp);
             canvas.drawPoints(bucket[bi], 0, n * 2, grainPaint);

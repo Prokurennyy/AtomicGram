@@ -168,7 +168,18 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     connected.setText(value);
                 }
             }
-            return super.setText(value);
+            final boolean changed = super.setText(value);
+            if (changed) {
+                placeAgain();
+            }
+            return changed;
+        }
+    }
+
+    /** Own: the action bar centers the texts when it draws, and a new text alone does not draw it. */
+    private void placeAgain() {
+        if (separateAvatar && actionBar != null) {
+            actionBar.invalidate();
         }
     }
 
@@ -788,9 +799,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         moveTo(starBgItem, shift);
         moveTo(starFgItem, shift);
         final float center = pillLeft + pillWidth / 2f;
-        center(titleTextView, titleTextView.getExactWidthIncludeDrawables(), center);
+        center(titleTextView, titleTextView.getExactWidth(), center);
         if (subtitleTextView != null) {
-            center(subtitleTextView, subtitleTextView.getExactWidthIncludeDrawables(), center);
+            center(subtitleTextView, subtitleTextView.getExactWidth(), center);
         }
     }
 
@@ -1788,6 +1799,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private void checkActionBar(boolean animated) {
+        placeAgain();
         if (actionBar != null) {
             actionBar.checkAvatarContainerWidth(animated);
         }
