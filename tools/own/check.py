@@ -25,6 +25,8 @@ check('applicationIdSuffix ".web"' not in read(SA / 'build.gradle'), 'no Telegra
 check('BuildConfig.OWN_API_ID' in build_vars and '014b35b6' not in build_vars, 'Telegram keys are not used')
 check('tmessages2' not in read(SA / 'google-services.json'), 'Telegram Firebase project is not used')
 check(not re.search(r'AIza[0-9A-Za-z_-]{35}', manifests + build_vars), 'Telegram Google keys are not used')
+services = read(SA / 'google-services.json')
+check('"project_id": "atomicgram-' in services and 'private_key' not in services, 'own Firebase project, no private key')
 xml = ''.join(p.read_text() for p in (M / 'res/xml').glob('*.xml'))
 check('accountType="org.telegram' not in xml and f'accountType="{package}"' in xml, 'own system account')
 check('vnd.org.telegram' not in xml + manifests + ''.join(java.values()), 'own rows in system contacts')

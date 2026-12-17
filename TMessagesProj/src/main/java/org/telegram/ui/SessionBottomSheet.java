@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import app.atomicgram.core.OwnSessions;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -313,6 +315,7 @@ public class SessionBottomSheet extends BottomSheet {
         if (platform.isEmpty()) {
             platform = session.system_version.toLowerCase();
         }
+        platform = OwnSessions.platform(platform, session.app_name, session.system_version);
         String deviceModel = session.device_model.toLowerCase();
         int iconId;
         int colorKey, colorKey2;

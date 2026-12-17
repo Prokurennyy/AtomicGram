@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "100000000000",
-    "project_id": "not-configured",
-    "storage_bucket": "not-configured"
+    "project_number": "259789568671",
+    "project_id": "atomicgram-ad39d",
+    "storage_bucket": "atomicgram-ad39d.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:100000000000:android:0000000000000000",
+        "mobilesdk_app_id": "1:259789568671:android:ddd6416c1056a0067940aa",
         "android_client_info": {
           "package_name": "io.github.prokurennyy.atomicgram"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "not-configured"
+          "current_key": "AIzaSyDYElWspBec_DnqdX_zkwANlBFSAx2hwXE"
         }
       ],
       "services": {

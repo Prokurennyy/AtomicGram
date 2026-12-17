@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import app.atomicgram.core.OwnSessions;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -324,6 +326,7 @@ public class SessionCell extends FrameLayout {
         if (platform.isEmpty()) {
             platform = session.system_version.toLowerCase();
         }
+        platform = OwnSessions.platform(platform, session.app_name, session.system_version);
         String deviceModel = session.device_model.toLowerCase();
         int iconId;
         int colorKey, colorKey2;

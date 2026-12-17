@@ -24,11 +24,18 @@ public final class OwnIdentity {
     /** Only from our releases. Telegram would offer its own APK, not ours. */
     public static final boolean UPDATES_ENABLED = true;
 
+    /** Push through our own Firebase project, see google-services.json. */
+    public static final boolean PUSH_ENABLED = true;
+
     /**
-     * Push needs our own Firebase project. Until then the app keeps a quiet
-     * connection in the background, otherwise there would be no notifications.
+     * A quiet connection in the background, on until the user turns it off.
+     * Telegram can send push only after the Firebase key is uploaded to
+     * my.telegram.org. Turn it off here once push is proven on a real phone.
      */
-    public static final boolean PUSH_ENABLED = false;
+    public static final boolean KEEP_CONNECTION = true;
+
+    /** Checks of the phone number by Google work only in the official app. */
+    public static final boolean GOOGLE_LOGIN = false;
 
     private static final String[] OWN_STRINGS = {"AppName", "AppNameBeta", "Page1Title", "TelegramVersion", "AppUpdate", "AppUpdateBeta"};
 
