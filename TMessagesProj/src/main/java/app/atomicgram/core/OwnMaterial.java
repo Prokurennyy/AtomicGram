@@ -1,7 +1,7 @@
 package app.atomicgram.core;
 
-import android.R.color;
-import android.content.res.Resources;
+import android.app.WallpaperColors;
+import android.app.WallpaperManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -9,13 +9,13 @@ import android.os.Build;
 import android.util.SparseIntArray;
 import android.view.View;
 
-import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeColors;
@@ -26,7 +26,7 @@ import java.io.InputStreamReader;
 import java.util.HashMap;
 
 /**
- * Material 3 as in the plain Android 16: colours of the wallpaper, cards with gaps, messages without tails,
+ * Material 3 as in the plain Android 16: one colour for everything, cards with gaps, messages without tails,
  * avatars of different shapes. Which colour goes where is in assets/material.tokens, made by tools/own/material.py.
  */
 public final class OwnMaterial {
@@ -52,6 +52,8 @@ public final class OwnMaterial {
         final boolean dark = DARK_ASSET.equals(asset);
         final SparseIntArray result = new SparseIntArray();
         final HashMap<String, Integer> roles = new HashMap<>();
+        final int chosen = chosen();
+        final float[] seed = chosen == WALLPAPER ? wallpaper() : new float[] {HUES[chosen], chosen == WHITE ? 0 : CHROMA};
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(ApplicationLoader.applicationContext.getAssets().open("material.tokens")))) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -59,11 +61,10 @@ public final class OwnMaterial {
                     if (line.startsWith(dark ? "@dark " : "@light ")) {
                         for (String role : line.substring(line.indexOf(' ') + 1).split(" ")) {
                             final int eq = role.indexOf('=');
-                            roles.put(role.substring(0, eq), (int) Long.parseLong(role.substring(eq + 1), 16));
+                            final String[] v = role.substring(eq + 1).split(","); // lightness, share of the chroma, turn of the hue
+                            roles.put(role.substring(0, eq), oklch(Float.parseFloat(v[0]), Float.parseFloat(v[1]) * seed[1], Float.parseFloat(v[2]) + seed[0]));
                         }
-                        if (Build.VERSION.SDK_INT >= 31) {
-                            fromWallpaper(roles, dark);
-                        }
+                        roles.put("err", dark ? 0xFFFFB4AB : 0xFFBA1A1A);
                     }
                     continue;
                 }
@@ -92,49 +93,62 @@ public final class OwnMaterial {
         return colon < 0 ? base : ColorUtils.setAlphaComponent(base, Integer.parseInt(token.substring(colon + 1), 16));
     }
 
-    @RequiresApi(31)
-    private static void fromWallpaper(HashMap<String, Integer> roles, boolean dark) {
-        final Resources r = ApplicationLoader.applicationContext.getResources();
-        final int n900 = r.getColor(color.system_neutral1_900, null), n800 = r.getColor(color.system_neutral1_800, null);
-        final int n50 = r.getColor(color.system_neutral1_50, null), n100 = r.getColor(color.system_neutral1_100, null);
-        final int a600 = r.getColor(color.system_accent1_600, null), a700 = r.getColor(color.system_accent1_700, null);
-        final int b600 = r.getColor(color.system_accent2_600, null), b700 = r.getColor(color.system_accent2_700, null);
-        final int c600 = r.getColor(color.system_accent3_600, null), c700 = r.getColor(color.system_accent3_700, null);
-        if (dark) {
-            roles.put("bg", ColorUtils.blendARGB(n900, 0xFF000000, 0.35f));
-            roles.put("s1", ColorUtils.blendARGB(n900, n800, 0.25f));
-            roles.put("s2", ColorUtils.blendARGB(n900, n800, 0.65f));
-            roles.put("s3", ColorUtils.blendARGB(n800, r.getColor(color.system_neutral1_700, null), 0.25f));
-            roles.put("on", n100);
-            roles.put("on2", r.getColor(color.system_neutral2_200, null));
-            roles.put("mu", ColorUtils.blendARGB(r.getColor(color.system_neutral2_400, null), r.getColor(color.system_neutral2_300, null), 0.3f));
-            roles.put("p", r.getColor(color.system_accent1_200, null));
-            roles.put("op", r.getColor(color.system_accent1_800, null));
-            roles.put("pc", a700);
-            roles.put("opc", r.getColor(color.system_accent1_100, null));
-            roles.put("pf", ColorUtils.blendARGB(a600, a700, 0.4f));
-            roles.put("sf", ColorUtils.blendARGB(b600, b700, 0.4f));
-            roles.put("tf", ColorUtils.blendARGB(c600, c700, 0.4f));
-            roles.put("tc", c700);
-            roles.put("otc", r.getColor(color.system_accent3_100, null));
-        } else {
-            roles.put("bg", ColorUtils.blendARGB(n50, n100, 0.2f));
-            roles.put("s1", r.getColor(color.system_neutral1_10, null));
-            roles.put("s2", ColorUtils.blendARGB(r.getColor(color.system_neutral1_10, null), n50, 0.5f));
-            roles.put("s3", r.getColor(color.system_neutral2_100, null));
-            roles.put("on", n900);
-            roles.put("on2", r.getColor(color.system_neutral2_700, null));
-            roles.put("mu", r.getColor(color.system_neutral2_600, null));
-            roles.put("p", a600);
-            roles.put("op", 0xFFFFFFFF);
-            roles.put("pc", r.getColor(color.system_accent1_100, null));
-            roles.put("opc", r.getColor(color.system_accent1_900, null));
-            roles.put("pf", a600);
-            roles.put("sf", b600);
-            roles.put("tf", c600);
-            roles.put("tc", r.getColor(color.system_accent3_100, null));
-            roles.put("otc", r.getColor(color.system_accent3_900, null));
+    /** Black and white, from the wallpaper, then the hues to choose from. */
+    public static final int WHITE = 0, WALLPAPER = 1;
+    public static final float[] HUES = {0, 0, 265, 145, 75, 355, 305};
+    private static final float CHROMA = 0.1f;
+    private static final String COLOR = "own_material_color";
+
+    public static int chosen() {
+        final int color = MessagesController.getGlobalMainSettings().getInt(COLOR, WHITE);
+        return color < 0 || color >= HUES.length ? WHITE : color;
+    }
+
+    public static void choose(int color) {
+        MessagesController.getGlobalMainSettings().edit().putInt(COLOR, color).apply();
+    }
+
+    /** Hue and chroma of the main colour of the picture on the home screen, a grey picture gives a grey look. */
+    private static float[] wallpaper() {
+        try {
+            if (Build.VERSION.SDK_INT >= 27) {
+                final WallpaperColors colors = WallpaperManager.getInstance(ApplicationLoader.applicationContext).getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
+                if (colors != null) {
+                    final int c = colors.getPrimaryColor().toArgb();
+                    final double r = linear(c >> 16 & 0xFF), g = linear(c >> 8 & 0xFF), b = linear(c & 0xFF);
+                    final double l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+                    final double m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+                    final double s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+                    final double x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+                    final double y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+                    final double chroma = Math.hypot(x, y);
+                    // a dark picture has little chroma even when its colour is plain to see
+                    return new float[] {(float) Math.toDegrees(Math.atan2(y, x)), chroma < 0.012 ? 0 : (float) Math.min(CHROMA, 0.04 + chroma)};
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
+        return new float[] {0, 0};
+    }
+
+    private static double linear(int channel) {
+        final double v = channel / 255.0;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+
+    private static int oklch(double lightness, double chroma, double hue) {
+        final double a = chroma * Math.cos(Math.toRadians(hue)), b = chroma * Math.sin(Math.toRadians(hue));
+        final double l = Math.pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3);
+        final double m = Math.pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3);
+        final double s = Math.pow(lightness - 0.0894841775 * a - 1.291485548 * b, 3);
+        return 0xFF000000 | channel(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s) << 16
+            | channel(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s) << 8
+            | channel(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
+    }
+
+    private static int channel(double v) {
+        return (int) Math.max(0, Math.min(255, Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055))));
     }
 
     /** Panels are plain surfaces here, not glass. */

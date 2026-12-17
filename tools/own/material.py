@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Says which colour of Material 3 each colour of Telegram takes: assets/material.tokens, read by OwnMaterial.java.
-The colours themselves come from the wallpaper of the phone, the ones here are for Android 11 and older.
+The colours themselves are counted on the phone from one hue: black and white, the wallpaper's or chosen by hand.
 Run from the repository root and commit the result. The look: docs/own/material.html."""
 import colorsys, math, pathlib, re, sys
 
@@ -18,7 +18,9 @@ def oklch(l, c, h):
     return 0xff000000 | sum(max(0, min(255, round(255 * (12.92 * x if x <= .0031308 else 1.055 * x ** (1 / 2.4) - .055 if x > 0 else 0)))) << s for x, s in zip(rgb, (16, 8, 0)))
 
 
-H, C = 265, .1
+# black and white is the first, the rest are checked too: see OwnMaterial.COLORS
+SEEDS = [(0, 0), (265, .1), (145, .1), (75, .1), (355, .1), (305, .1)]
+H = 0
 # dark, light: lightness, share of the chroma, hue
 ROLES = {
     'bg': ((.175, .18, H), (.945, .13, H)), 's1': ((.235, .2, H), (.99, .03, H)), 's2': ((.275, .25, H), (.97, .08, H)), 's3': ((.32, .3, H), (.905, .2, H)),
@@ -28,9 +30,10 @@ ROLES = {
     'pf': ((.44, 1.1, H), (.47, 1.3, H)), 'sf': ((.44, .4, H), (.5, .45, H)), 'tf': ((.44, .8, H + 60), (.5, .9, H + 60)),
     'tc': ((.40, .8, H + 60), (.89, .6, H + 60)), 'otc': ((.92, .45, H + 60), (.32, .8, H + 60)),
 }
-values = {m: {r: oklch(v[i][0], v[i][1] * C, v[i][2]) for r, v in ROLES.items()} for i, m in enumerate(('dark', 'light'))}
-for m, e in (('dark', 0xffffb4ab), ('light', 0xffba1a1a)):
-    values[m]['err'] = e
+values = {}
+for h, c in SEEDS:
+    for i, (m, e) in enumerate((('dark', 0xffffb4ab), ('light', 0xffba1a1a))):
+        values[m, h] = {r: oklch(v[i][0], v[i][1] * c, v[i][2] + h) for r, v in ROLES.items()} | {'err': e}
 
 
 def light(c):
@@ -63,7 +66,7 @@ for key in sorted(set(night) | {k for k, c in default.items() if c >> 24 and col
     elif ERROR.search(key):
         t[key] = 'err' + part
     elif OUT.match(key):
-        t[key] = 'op' + (part if a != 255 else '' if v > .55 else ':c0')
+        t[key] = 'opc' + (part if a != 255 else '' if v > .55 else ':c8')
     elif colourful(c):
         t[key] = ('pf' if FILL.search(key) and not NOT_FILL.search(key) and a == 255 else 'p') + part
     elif v < .25:
@@ -92,14 +95,14 @@ put('op', 'glass_tabSelectedText')
 put('on', 'glass_defaultIcon glass_defaultText')
 put('s2', 'chat_inBubble')
 put('s3', 'chat_inBubbleSelected')
-put('p', 'chat_outBubble')
-put('p:d8', 'chat_outBubbleSelected')
-put('op', 'chat_messageTextOut chat_messageLinkOut chat_outLoader chat_outLoaderSelected chat_msgIvButtonPrimaryOutText')
-put('p', 'chat_outMediaIcon chat_outMediaIconSelected chat_compact_outAccentIcon chat_messageLinkIn chat_inLoader chat_inLoaderSelected')
-put('op', 'chat_inMediaIcon chat_inMediaIconSelected')
-put('op:c8', 'chat_outTimeText chat_outTimeSelectedText chat_outSentCheck chat_outSentCheckSelected chat_outSentCheckRead chat_outSentCheckReadSelected chat_outSentClock chat_outSentClockSelected chat_outViews chat_outViewsSelected chat_outFileInfoText chat_outFileInfoSelectedText chat_outMenu chat_outMenuSelected chat_compact_outSecondaryText chat_compact_outTimeText')
-put('op:70', 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
-put('op', 'chat_outVoiceSeekbarFill chat_outAudioSeekbarFill')
+put('pc', 'chat_outBubble')
+put('pc:b0', 'chat_outBubbleSelected')
+put('opc', 'chat_messageTextOut chat_messageLinkOut')
+put('p', 'chat_outLoader chat_outLoaderSelected chat_compact_outAccentIcon chat_messageLinkIn chat_inLoader chat_inLoaderSelected chat_msgIvButtonPrimaryOut chat_msgIvButtonPrimaryOutPressed')
+put('op', 'chat_inMediaIcon chat_inMediaIconSelected chat_outMediaIcon chat_outMediaIconSelected chat_msgIvButtonPrimaryOutText')
+put('opc:d0', 'chat_outTimeText chat_outTimeSelectedText chat_outSentCheck chat_outSentCheckSelected chat_outSentCheckRead chat_outSentCheckReadSelected chat_outSentClock chat_outSentClockSelected chat_outViews chat_outViewsSelected chat_outFileInfoText chat_outFileInfoSelectedText chat_outMenu chat_outMenuSelected chat_compact_outSecondaryText chat_compact_outTimeText')
+put('opc:70', 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
+put('p', 'chat_outVoiceSeekbarFill chat_outAudioSeekbarFill')
 put('on:78', 'chat_inVoiceSeekbar chat_inVoiceSeekbarSelected chat_inAudioSeekbar chat_inAudioSeekbarSelected')
 put('p', 'chat_inVoiceSeekbarFill chat_inAudioSeekbarFill chats_unreadCounter featuredStickers_addButton chats_onlineCircle switchTrackChecked radioBackgroundChecked dialogRadioBackgroundChecked checkbox dialogRoundCheckBox checkboxSquareBackground dialogCheckboxSquareBackground chats_actionBackground')
 put('p:d8', 'featuredStickers_addButtonPressed chats_actionPressedBackground')
@@ -149,7 +152,7 @@ for mode in values:
         if got < need:
             bad += 1
             print(f'{mode}: {fg} ({t[fg]}) on {bg}: {got:.1f}, needs {need}')
-head = [f'@{m} ' + ' '.join(f'{r}={v:08x}' for r, v in values[m].items()) for m in values]
+head = [f'@{m} ' + ' '.join(f'{r}={v[i][0]:g},{v[i][1]:g},{v[i][2]:g}' for r, v in ROLES.items()) for i, m in enumerate(('dark', 'light'))]
 (M / 'assets/material.tokens').write_text('\n'.join(head + [f'{k}={v}' for k, v in sorted(t.items())]) + '\n')
 print(len(t), 'colours,', bad, 'hard to read')
 sys.exit(bad > 0)

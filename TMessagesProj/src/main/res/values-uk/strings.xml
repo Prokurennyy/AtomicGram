@@ -281,6 +281,14 @@
     <string name="OwnAppIconGlass">Скло</string>
     <string name="OwnModsLook">Інтерфейс</string>
     <string name="OwnModsStock">Звичайний Telegram</string>
-    <string name="OwnModsLookInfo">Liquid Glass — вигляд AtomicGram. Звичайний Telegram поверне звичний інтерфейс зі світлою й темною темою. Material 3 бере кольори зі шпалер телефона.</string>
+    <string name="OwnModsLookInfo">Liquid Glass — вигляд AtomicGram. Звичайний Telegram поверне звичний інтерфейс зі світлою й темною темою. Material 3: один колір на весь застосунок, вибирається нижче.</string>
     <string name="OwnModsInfo">Вигляд застосунку</string>
+    <string name="OwnModsColor">Колір</string>
+    <string name="OwnColorWhite">Чорно-білий</string>
+    <string name="OwnColorWallpaper">Зі шпалер</string>
+    <string name="OwnColorBlue">Синій</string>
+    <string name="OwnColorGreen">Зелений</string>
+    <string name="OwnColorOrange">Помаранчевий</string>
+    <string name="OwnColorPink">Рожевий</string>
+    <string name="OwnColorPurple">Фіолетовий</string>
 </resources>
