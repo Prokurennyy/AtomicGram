@@ -23,6 +23,7 @@ H, C = 265, .1
 ROLES = {
     'bg': ((.175, .18, H), (.945, .13, H)), 's1': ((.235, .2, H), (.99, .03, H)), 's2': ((.275, .25, H), (.97, .08, H)), 's3': ((.32, .3, H), (.905, .2, H)),
     'on': ((.93, .1, H), (.22, .15, H)), 'on2': ((.80, .2, H), (.43, .25, H)),
+    'mu': ((.68, .25, H), (.5, .25, H)),
     'p': ((.83, 1, H), (.47, 1.3, H)), 'op': ((.27, 1, H), (1, 0, H)), 'pc': ((.40, 1.1, H), (.89, .7, H)), 'opc': ((.92, .5, H), (.3, 1, H)),
     'pf': ((.44, 1.1, H), (.47, 1.3, H)), 'sf': ((.44, .4, H), (.5, .45, H)), 'tf': ((.44, .8, H + 60), (.5, .9, H + 60)),
     'tc': ((.40, .8, H + 60), (.89, .6, H + 60)), 'otc': ((.92, .45, H + 60), (.32, .8, H + 60)),
@@ -97,13 +98,14 @@ put('op', 'chat_messageTextOut chat_messageLinkOut chat_outLoader chat_outLoader
 put('p', 'chat_outMediaIcon chat_outMediaIconSelected chat_compact_outAccentIcon chat_messageLinkIn chat_inLoader chat_inLoaderSelected')
 put('op', 'chat_inMediaIcon chat_inMediaIconSelected')
 put('op:c8', 'chat_outTimeText chat_outTimeSelectedText chat_outSentCheck chat_outSentCheckSelected chat_outSentCheckRead chat_outSentCheckReadSelected chat_outSentClock chat_outSentClockSelected chat_outViews chat_outViewsSelected chat_outFileInfoText chat_outFileInfoSelectedText chat_outMenu chat_outMenuSelected chat_compact_outSecondaryText chat_compact_outTimeText')
-put('op:60', 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
+put('op:70', 'chat_outVoiceSeekbar chat_outVoiceSeekbarSelected chat_outAudioSeekbar chat_outAudioSeekbarSelected')
 put('op', 'chat_outVoiceSeekbarFill chat_outAudioSeekbarFill')
-put('on:48', 'chat_inVoiceSeekbar chat_inVoiceSeekbarSelected chat_inAudioSeekbar chat_inAudioSeekbarSelected')
+put('on:78', 'chat_inVoiceSeekbar chat_inVoiceSeekbarSelected chat_inAudioSeekbar chat_inAudioSeekbarSelected')
 put('p', 'chat_inVoiceSeekbarFill chat_inAudioSeekbarFill chats_unreadCounter featuredStickers_addButton chats_onlineCircle switchTrackChecked radioBackgroundChecked dialogRadioBackgroundChecked checkbox dialogRoundCheckBox checkboxSquareBackground dialogCheckboxSquareBackground chats_actionBackground')
 put('p:d8', 'featuredStickers_addButtonPressed chats_actionPressedBackground')
 put('op', 'chats_unreadCounterText featuredStickers_buttonText featuredStickers_buttonProgress chats_actionIcon checkboxCheck dialogRoundCheckBoxCheck checkboxSquareCheck dialogCheckboxSquareCheck chat_attachCheckBoxCheck dialogFloatingIcon')
-put('sf', 'chats_unreadCounterMuted')
+put('mu', 'chats_unreadCounterMuted')
+put('sf', 'avatar_backgroundArchived')
 put('pf', 'chat_messagePanelSend chat_messagePanelVoiceBackground chat_goDownButtonCounterBackground')
 put('on2', 'chat_messagePanelHint chat_inTimeText chat_inViews chat_inMenu chat_inFileInfoText')
 put('#ffffffff', 'avatar_text')
@@ -135,7 +137,7 @@ bad = 0
 pairs = [(k, 'chat_outBubble', 4) for k in t if OUT.match(k) and re.search('Text$|Views$|Menu$|Check|Instant$', k) and not re.search('Selected|MediaIcon|Primary|AccentIcon', k)]
 pairs += [(k, 'chat_inBubble', 4) for k in t if re.match('chat_in.*(Text|Views|Menu|Instant)$', k) and 'Danger' not in k]
 pairs += [(k, 'windowBackgroundWhite', 4) for k in t if re.match('windowBackgroundWhite.*Text\\d*$', k) and t[k][0] != '#'] + [(k, 'windowBackgroundWhite', 4) for k in t if re.match('chats_(name|message|date|menu)', k) and 'Background' not in k and 'Shadow' not in k]
-pairs += [('chats_unreadCounterText', 'chats_unreadCounter', 4.5), ('featuredStickers_buttonText', 'featuredStickers_addButton', 4.5), ('glass_tabSelected', 'chats_unreadCounter', 4.5), ('glass_tabUnselected', 'glass_targetMainTabs', 4.5),
+pairs += [('chats_unreadCounterText', 'chats_unreadCounterMuted', 4.5), ('chats_unreadCounterText', 'chats_unreadCounter', 4.5), ('featuredStickers_buttonText', 'featuredStickers_addButton', 4.5), ('glass_tabSelected', 'chats_unreadCounter', 4.5), ('glass_tabUnselected', 'glass_targetMainTabs', 4.5),
           ('dialogTextBlack', 'dialogBackground', 7), ('actionBarDefaultTitle', 'actionBarDefault', 7), ('actionBarDefaultSubtitle', 'actionBarDefault', 4.5), ('chat_serviceText', 'chat_serviceBackground', 4.5), ('chats_actionIcon', 'chats_actionBackground', 4.5),
           ('avatar_text', 'avatar_backgroundBlue', 4), ('avatar_text', 'avatar_backgroundRed', 4), ('avatar_text', 'avatar_backgroundGreen', 4), ('avatar_text', 'chat_messagePanelSend', 4)]
 for mode in values:

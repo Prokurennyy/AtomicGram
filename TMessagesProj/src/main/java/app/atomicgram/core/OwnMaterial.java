@@ -19,6 +19,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeColors;
+import org.telegram.ui.Cells.HeaderCell;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -106,6 +107,7 @@ public final class OwnMaterial {
             roles.put("s3", ColorUtils.blendARGB(n800, r.getColor(color.system_neutral1_700, null), 0.25f));
             roles.put("on", n100);
             roles.put("on2", r.getColor(color.system_neutral2_200, null));
+            roles.put("mu", ColorUtils.blendARGB(r.getColor(color.system_neutral2_400, null), r.getColor(color.system_neutral2_300, null), 0.3f));
             roles.put("p", r.getColor(color.system_accent1_200, null));
             roles.put("op", r.getColor(color.system_accent1_800, null));
             roles.put("pc", a700);
@@ -122,6 +124,7 @@ public final class OwnMaterial {
             roles.put("s3", r.getColor(color.system_neutral2_100, null));
             roles.put("on", n900);
             roles.put("on2", r.getColor(color.system_neutral2_700, null));
+            roles.put("mu", r.getColor(color.system_neutral2_600, null));
             roles.put("p", a600);
             roles.put("op", 0xFFFFFFFF);
             roles.put("pc", r.getColor(color.system_accent1_100, null));
@@ -139,7 +142,18 @@ public final class OwnMaterial {
         return color >>> 24 < 0x99 ? color : color | 0xFF000000;
     }
 
-    private static final Paint gapPaint = new Paint();
+    private static final Paint gapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static Path corner; // the background in the top left corner of a row
+
+    private static void corners(Canvas canvas, float left, float right, float y, boolean above) {
+        for (int side = 0; side < 2; side++) {
+            canvas.save();
+            canvas.translate(side == 0 ? left : right, y);
+            canvas.scale(side == 0 ? 1 : -1, above ? -1 : 1);
+            canvas.drawPath(corner, gapPaint);
+            canvas.restore();
+        }
+    }
 
     /** Rows of a card are apart from each other, as in the settings of Android 16. */
     public static void gaps(Canvas canvas, RecyclerView list, Utilities.CallbackReturn<View, Boolean> isRow) {
@@ -148,9 +162,17 @@ public final class OwnMaterial {
         }
         gapPaint.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
         final float half = AndroidUtilities.dpf2(1f);
+        if (corner == null) {
+            final float radius = AndroidUtilities.dpf2(4f);
+            corner = new Path();
+            corner.moveTo(0, 0);
+            corner.lineTo(radius, 0);
+            corner.arcTo(new android.graphics.RectF(0, 0, radius * 2, radius * 2), 270, -90);
+            corner.close();
+        }
         for (int i = 0; i < list.getChildCount(); i++) {
             final View row = list.getChildAt(i);
-            if (row.getVisibility() != View.VISIBLE || !isRow.run(row)) {
+            if (row.getVisibility() != View.VISIBLE || row instanceof HeaderCell || !isRow.run(row)) { // a header is one with its first row
                 continue;
             }
             final float bottom = row.getY() + row.getHeight();
@@ -158,6 +180,8 @@ public final class OwnMaterial {
                 final View next = list.getChildAt(j);
                 if (next != row && next.getVisibility() == View.VISIBLE && Math.abs(next.getY() - bottom) <= 1 && isRow.run(next)) {
                     canvas.drawRect(row.getLeft(), bottom - half, row.getRight(), bottom + half, gapPaint);
+                    corners(canvas, row.getLeft(), row.getRight(), bottom - half, true);
+                    corners(canvas, row.getLeft(), row.getRight(), bottom + half, false);
                     break;
                 }
             }

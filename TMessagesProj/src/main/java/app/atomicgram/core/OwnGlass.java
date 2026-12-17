@@ -75,7 +75,7 @@ public final class OwnGlass {
 
     /** Circles with a white sign on them: the white of our buttons would hide it. */
     public static int circle(int color) {
-        return active() ? 0xFF4A4A4A : color;
+        return OwnMaterial.active() ? Theme.getColor(Theme.key_chat_messagePanelSend) : active() ? 0xFF4A4A4A : color;
     }
 
     /** The bar of an update at the bottom: a dark panel, a white one is too loud next to the glass. */

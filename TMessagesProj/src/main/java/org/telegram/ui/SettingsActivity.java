@@ -1320,7 +1320,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-            iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+            iconBackground.setDrawBorder(hasBackground && !app.atomicgram.core.OwnMaterial.active() && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
@@ -1377,7 +1377,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
 
             public void setColor(int topColor, int bottomColor) {
-                gradient = new LinearGradient(0, 0, 0, dp(28), new int[] { app.atomicgram.core.OwnGlass.icon(topColor, true), app.atomicgram.core.OwnGlass.icon(bottomColor, false) }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
+                gradient = new LinearGradient(0, 0, 0, dp(28), new int[] { app.atomicgram.core.OwnGlass.icon(topColor, true), app.atomicgram.core.OwnGlass.icon(app.atomicgram.core.OwnMaterial.active() ? topColor : bottomColor, false) }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
                 paint.setShader(gradient);
             }
 
@@ -1388,7 +1388,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void draw(@NonNull Canvas canvas) {
-                final float r = dp(10);
+                final float r = dp(app.atomicgram.core.OwnMaterial.active() ? 14 : 10); // Own: circles in Material 3
                 AndroidUtilities.rectTmp.set(getBounds());
                 matrix.reset();
                 matrix.postTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
