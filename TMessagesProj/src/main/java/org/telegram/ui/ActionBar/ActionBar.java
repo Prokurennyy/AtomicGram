@@ -229,7 +229,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         separateAvatar = true;
         separateAvatarAccount = account;
         unreadPaint.setTypeface(AndroidUtilities.bold());
-        unreadPaint.setTextSize(dp(16));
+        unreadPaint.setTextSize(dp(13));
     }
 
     private String unreadText() {
@@ -2514,7 +2514,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         final int p = dp(6);
-        final int s = dp(46);
+        final int s = dp(separateAvatar ? 41 : 46); // Own: the height of iOS
 
         final float actionModeFactor = getActionModeFactor();
         final int menuWidthA = hasForcedMenuWidth ? forcedMenuWidth : (int) animatorMenuItemsWidth.getFactor();
@@ -2523,7 +2523,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
         final String unread = unreadText(); // Own
-        final int unreadWidth = unread == null ? 0 : (int) Math.ceil(unreadPaint.measureText(unread)) + dp(4);
+        final int unreadWidth = unread == null ? 0 : (int) Math.max(dp(20), Math.ceil(unreadPaint.measureText(unread)) + dp(11));
 
         final int t = getHeight() - extraHeight - (getCurrentActionBarHeight() + s) / 2 - p;
         final int b = t + s + p * 2;
@@ -2575,8 +2575,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableBack.setBounds(0, t, s + p * 2 + unreadWidth, b);
             glassDrawableBack.draw(canvas);
             if (unread != null) { // Own
-                unreadPaint.setColor(getThemedColor(Theme.key_glass_defaultIcon));
-                canvas.drawText(unread, p + s - dp(9), (t + b) / 2f - (unreadPaint.descent() + unreadPaint.ascent()) / 2f, unreadPaint);
+                final float x = p + s - dp(9), cy = (t + b) / 2f;
+                unreadPaint.setColor(getThemedColor(Theme.key_chats_unreadCounter));
+                canvas.drawRoundRect(x, cy - dp(8.5f), x + unreadWidth, cy + dp(8.5f), dp(8.5f), dp(8.5f), unreadPaint);
+                unreadPaint.setColor(getThemedColor(Theme.key_chats_unreadCounterText));
+                canvas.drawText(unread, x + (unreadWidth - unreadPaint.measureText(unread)) / 2f, cy - (unreadPaint.descent() + unreadPaint.ascent()) / 2f, unreadPaint);
             }
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {

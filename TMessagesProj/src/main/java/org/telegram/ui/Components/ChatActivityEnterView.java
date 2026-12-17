@@ -4207,6 +4207,22 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             attachButton = new ImageView(context) {
+                // Own: in iOS the clip is always there, also with a text; hidden only where it makes no sense
+                @Override
+                public void setAlpha(float alpha) {
+                    super.setAlpha(ownAttachStays() ? 1f : alpha);
+                }
+
+                @Override
+                public void setScaleX(float scale) {
+                    super.setScaleX(ownAttachStays() ? 1f : scale);
+                }
+
+                @Override
+                public void setScaleY(float scale) {
+                    super.setScaleY(ownAttachStays() ? 1f : scale);
+                }
+
                 @Override
                 public boolean dispatchTouchEvent(MotionEvent event) {
                     if (getAlpha() < 0.5f || dictationButtonsHidden > 0f) return false;
@@ -4237,7 +4253,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
             attachButton.setOnClickListener(v -> {
-                if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
+                if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f && !ownAttachStays()) {
                     return;
                 }
                 delegate.didPressAttachButton();
@@ -4664,6 +4680,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                     final float r = dpf2(19);
                     paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
+                    if (ownIslands) { // Own: the microphone is on its own glass
+                        paint.setAlpha((int) (paint.getAlpha() * ownMergeAnimator.getFloatValue()));
+                    }
                     final float margin = dpf2(3);
                     final float height = dpf2(38);
                     final float width = dpf2(38);
@@ -13279,6 +13298,83 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private int lastAttachVisible;
+    /** Own: the clip on the left, the stickers in the field on the right, the microphone apart, as in iOS. */
+    private boolean ownIslands;
+    private View ownIslandsView;
+    private final BoolAnimator ownMergeAnimator = new BoolAnimator(0, (id, factor, fraction, callee) -> {
+        if (ownIslandsView != null) {
+            ownIslandsView.invalidate();
+        }
+        if (audioVideoButtonContainer != null) {
+            audioVideoButtonContainer.invalidate();
+        }
+    }, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
+
+    public void setOwnIslands(View islandsView) {
+        ownIslands = true;
+        ownIslandsView = islandsView;
+        requestLayout();
+    }
+
+    /** Buttons of a bot and the choice of the sender are on the left, there the old order stays. */
+    private boolean ownOrder() {
+        return ownIslands && attachButton != null
+            && (botCommandsMenuButton == null || botCommandsMenuButton.getTag() == null)
+            && (senderSelectView == null || senderSelectView.getVisibility() != VISIBLE);
+    }
+
+    private boolean ownBusy() {
+        return isRecordingAudioVideo() || recordInterfaceState == 1 || editingMessageObject != null || audioToSend != null
+            || dictationButtonsHidden > 0f || recordedAudioPanel != null && recordedAudioPanel.getVisibility() == VISIBLE;
+    }
+
+    private boolean ownAttachStays() {
+        return ownOrder() && !ownBusy();
+    }
+
+    public float getOwnMerge() {
+        final boolean merge = !ownOrder() || ownBusy() || isTopViewVisible() || getVisibility() != VISIBLE || getAlpha() == 0f
+            || sendButtonContainer == null || sendButtonContainer.getVisibility() != VISIBLE || sendButton != null && sendButton.width() > dp(DEFAULT_HEIGHT + 4);
+        if (ownMergeAnimator.getValue() != merge) {
+            ownMergeAnimator.setValue(merge, true);
+            if (!merge && attachButton != null) { // whatever hid it is over
+                attachButton.setAlpha(1f);
+                attachButton.setScaleX(1f);
+                attachButton.setScaleY(1f);
+            }
+        }
+        return ownMergeAnimator.getFloatValue();
+    }
+
+    private static void ownPlace(View view, int gravity, int left, int right) {
+        final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+        lp.gravity = gravity;
+        lp.leftMargin = left;
+        lp.rightMargin = right;
+    }
+
+    private void ownMeasure() {
+        if (!ownIslands || attachButton == null) {
+            return;
+        }
+        if (!ownOrder()) {
+            final int left = ((FrameLayout.LayoutParams) emojiButton.getLayoutParams()).leftMargin;
+            ownPlace(emojiButton, Gravity.BOTTOM | Gravity.LEFT, left, 0);
+            ownPlace(attachButton, Gravity.BOTTOM | Gravity.RIGHT, 0, 0);
+            return;
+        }
+        ownPlace(attachButton, Gravity.BOTTOM | Gravity.LEFT, 0, 0);
+        ownPlace(emojiButton, Gravity.BOTTOM | Gravity.RIGHT, 0, dp(6));
+        if (attachLayout != null) {
+            ((FrameLayout.LayoutParams) attachLayout.getLayoutParams()).rightMargin = dp(DEFAULT_HEIGHT + 4);
+        }
+        if (messageEditText != null) {
+            final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
+            lp.leftMargin = dp(64);
+            lp.rightMargin = Math.max(lp.rightMargin, dp(52));
+        }
+    }
+
     private void updateFieldRight(int attachVisible) {
         lastAttachVisible = attachVisible;
         if (messageEditText == null || (editingMessageObject != null && !editingMessageObject.needResendWhenEdit())) {
@@ -19398,6 +19494,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(50);
             }
         }
+        ownMeasure();
         updateBotCommandsMenuContainerTopPadding();
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 

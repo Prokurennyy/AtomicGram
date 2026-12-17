@@ -76,7 +76,7 @@ put(0xff2c2c2f, 'glass_targetMainTabs glass_targetMainTopPanel actionBarDefaultS
 put(0xffe6e6e6, 'glass_defaultIcon glass_defaultText glass_tabUnselected')
 put(0xffffffff, 'glass_tabSelected glass_tabSelectedText')
 # Messages are flat, only what floats over them is glass.
-put(0xeb2c2c2e, 'chat_inBubble')
+put(0xf01f1f21, 'chat_inBubble')
 put(0xff444447, 'chat_inBubbleSelected')
 put(0x00000000, 'chat_inBubbleShadow chat_outBubbleShadow')
 put(0xff575759, 'chat_outBubble')

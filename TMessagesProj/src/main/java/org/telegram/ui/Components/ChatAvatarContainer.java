@@ -782,6 +782,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     public void setSeparateAvatar(boolean separate) {
         separateAvatar = separate;
+        if (separate) {
+            avatarSizeInDp = 38;
+        }
     }
 
     public void clickAvatar() {

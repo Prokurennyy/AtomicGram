@@ -8154,6 +8154,12 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         chatActivityEnterView.setVisibility(View.VISIBLE);
+        if (ownHeader) {
+            chatActivityEnterView.setOwnIslands(chatInputViewsContainer);
+            chatInputViewsContainer.setOwnIslands(chatActivityEnterView::getOwnMerge,
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        }
         chatActivityEnterView.getEditField().adaptiveCreateLinkDialog = true;
         if (chatMode == MODE_EDIT_BUSINESS_LINK) {
             chatActivityEnterView.setDelegate(new ChatActivityEnterView.ChatActivityEnterViewDelegate() {
@@ -10246,7 +10252,7 @@ public class ChatActivity extends BaseFragment implements
     private boolean lastSidebarAttach;
     private void updateSideButtonsForAttach() {
         if (chatActivityEnterView == null) return;
-        chatActivityEnterView.setSideButtonsForAttach(isAttachInSideButtons() ? sideControlsButtonsLayout : null);
+        chatActivityEnterView.setSideButtonsForAttach(isAttachInSideButtons() && !ownHeader ? sideControlsButtonsLayout : null);
         final boolean sidebarAttach = isSidebarAttach();
         if (lastSidebarAttach != sidebarAttach) {
             lastSidebarAttach = sidebarAttach;

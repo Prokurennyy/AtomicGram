@@ -848,9 +848,9 @@ public class MessageDrawable extends Drawable {
         path.close();
     }
 
-    /** Own: messages of both our looks are plain rounded rectangles. */
+    /** Own: messages of Material 3 are plain rounded rectangles. */
     private boolean noTail() {
-        return currentType != TYPE_PREVIEW && (app.atomicgram.core.OwnMaterial.active() || app.atomicgram.core.OwnGlass.active());
+        return currentType != TYPE_PREVIEW && app.atomicgram.core.OwnMaterial.active();
     }
 
     public void setDrawFullBubble(boolean drawFullBuble) {

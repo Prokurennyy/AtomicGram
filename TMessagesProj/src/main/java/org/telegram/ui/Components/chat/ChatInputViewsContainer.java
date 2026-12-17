@@ -92,6 +92,25 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
     }
 
+    public interface OwnIslands {
+        /** 0: three islands, 1: one. */
+        float getMerge();
+    }
+
+    private OwnIslands ownIslands;
+    private final BlurredBackgroundDrawable[] ownCircles = new BlurredBackgroundDrawable[2];
+
+    public void setOwnIslands(OwnIslands islands, BlurredBackgroundDrawable left, BlurredBackgroundDrawable right) {
+        ownIslands = islands;
+        ownCircles[0] = left;
+        ownCircles[1] = right;
+        for (BlurredBackgroundDrawable circle : ownCircles) {
+            circle.setPadding(dp(7));
+            circle.setRadius(dp(22));
+        }
+        invalidate();
+    }
+
     public void setUnderKeyboardBackgroundDrawable(BlurredBackgroundDrawable drawable) {
         underKeyboardBackgroundDrawable = drawable;
         underKeyboardBackgroundDrawable.enableInAppKeyboardOptimization();
@@ -108,6 +127,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
+        }
+        for (BlurredBackgroundDrawable circle : ownCircles) {
+            if (circle != null) {
+                circle.updateColors();
+            }
         }
         invalidate();
     }
@@ -284,6 +308,20 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.inset(0, -dp(7));
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
+        // Own: the clip, the field and the microphone apart, as in iOS; one island again while they are busy with something else
+        final float apart = ownIslands == null ? 0 : 1f - ownIslands.getMerge();
+        if (apart > 0) {
+            final int side = dp(44) + dp(7) * 2;
+            for (int i = 0; i < 2; i++) {
+                final int x = i == 0 ? tmpRect.left : tmpRect.right - side;
+                ownCircles[i].setBounds(x, tmpRect.bottom - side, x + side, tmpRect.bottom);
+                ownCircles[i].setAlpha(Math.round(255 * apart));
+                if (drawInputBackground) {
+                    ownCircles[i].draw(canvas);
+                }
+            }
+            tmpRect.inset(Math.round(dp(50) * apart), 0);
+        }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
