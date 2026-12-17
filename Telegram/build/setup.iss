@@ -88,6 +88,9 @@ Name: "tgws"; Description: "{cm:TgWsProxy}"; GroupDescription: "{cm:Components}"
 
 [Files]
 Source: "{#ReleasePath}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+#if FileExists(ReleasePath + "\\LICENSE.txt")
+Source: "{#ReleasePath}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 #if FileExists(ReleasePath + "\\Updater.exe")
 Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 #endif

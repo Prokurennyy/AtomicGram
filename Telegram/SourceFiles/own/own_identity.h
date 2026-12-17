@@ -8,14 +8,19 @@
 
 namespace Own::Identity {
 
-inline constexpr auto kVersion = "0.1.0";
-inline constexpr auto kVersionSuffix = " dev";
+inline constexpr auto kVersion = "0.1.1";
+inline constexpr auto kVersionSuffix = " alpha";
 
 // GitHub repository "owner/name".
 inline constexpr auto kRepository = "Prokurennyy/AtomicGram";
 
-// Turn on together with the first published release.
-inline constexpr auto kUpdatesEnabled = false;
+// Only signed updates are installed, see own_update.h.
+inline constexpr auto kUpdatesEnabled = true;
+
+// Public half of the key that signs updates. The private half is in the secret
+// WINDOWS_UPDATE_KEY. A lost key means installing the next version by hand.
+inline constexpr auto kUpdateKey
+	= "ec9edc5dd051d7ddf640e328c90e6871398ffdfa4a526f0cb70f8ab0d8793093";
 
 // Badges, trusted plugin hashes and the preset catalog were downloaded from
 // servers of the parent projects. Turn on only with own files in the repo.

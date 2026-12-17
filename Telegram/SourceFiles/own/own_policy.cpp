@@ -17,6 +17,8 @@ const QJsonObject &Locked() {
 		{ QStringLiteral("exd_save_ttl"), false },
 		// Sponsored messages have to stay visible, section 3.3.
 		{ QStringLiteral("premium_no_ads"), false },
+		// There is one update channel, with signed files.
+		{ QStringLiteral("exd_update_beta"), false },
 		// The AI chat is not compiled in, see own_ai_chat_off.cpp.
 		{ QStringLiteral("ai_chat_main"), false },
 		{ QStringLiteral("ai_chat_llm_provider"), 0 },

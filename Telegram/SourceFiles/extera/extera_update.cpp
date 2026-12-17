@@ -9,6 +9,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QPointer>
 #include "own/own_identity.h"
+#include "own/own_update.h"
 #include <QtCore/QProcess>
 #include <QtCore/QSaveFile>
 #include <QtCore/QCryptographicHash>
@@ -913,35 +914,23 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 		}
 		return;
 	}
-	const auto beta = Extera::Bool(u"exd_update_beta"_q);
-	auto request = QNetworkRequest(QUrl(beta
-		? (Own::Identity::ApiUrl() + u"/releases?per_page=10"_q)
-		: (Own::Identity::ApiUrl() + u"/releases/latest"_q)));
-	request.setRawHeader("Accept", "application/vnd.github+json");
+	// Own: GitHub answers with releases of Android too and nothing proves who
+	// made them, so the only source is our signed file.
+	auto request = QNetworkRequest(QUrl(Own::Update::ChannelUrl()));
 	request.setRawHeader("User-Agent", "AtomicGram");
 	request.setTransferTimeout(30000);
+	request.setAttribute(
+		QNetworkRequest::CacheLoadControlAttribute,
+		QNetworkRequest::AlwaysNetwork);
 	const auto reply = Extera::SharedNetworkManager()->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
-		if (reply->error() != QNetworkReply::NoError) {
-			if (done) {
-				done(CheckResult::Failed);
-			}
-			return;
-		}
-		const auto document = QJsonDocument::fromJson(reply->readAll());
-		if (!beta) {
-			Apply(document.object(), done);
-			return;
-		}
-		for (const auto &item : document.array()) {
-			const auto object = item.toObject();
-			if (!object.value(u"draft"_q).toBool()) {
-				Apply(object, done);
-				return;
-			}
-		}
-		if (done) {
+		const auto release = (reply->error() == QNetworkReply::NoError)
+			? Own::Update::Open(reply->readAll())
+			: std::nullopt;
+		if (release) {
+			Apply(*release, done);
+		} else if (done) {
 			done(CheckResult::Failed);
 		}
 	});

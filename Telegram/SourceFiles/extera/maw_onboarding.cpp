@@ -11,6 +11,7 @@
 #include "extera/extera_app_icon.h"
 #include "extera/extera_config.h"
 #include "extera/extera_update.h"
+#include "own/own_policy.h"
 #include "extera/maw_bass_sounds.h"
 #include "extera/maw_glass.h"
 #include "extera/maw_live_wallpapers.h"
@@ -1633,7 +1634,7 @@ private:
 					update();
 				});
 
-			drawToggleRow(
+			if (!Own::Policy::IsLocked(u"exd_update_beta"_q)) drawToggleRow(
 				p,
 				QRectF(body.x(), pv.bottom() + 86., body.width(), 56.),
 				u"Получать бета-версии"_q,

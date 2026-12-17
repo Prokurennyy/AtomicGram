@@ -47,3 +47,14 @@ flags=$(PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-}" pkg-config --cflags --libs Qt6Cor
 	tests/own_policy_test.cpp Telegram/SourceFiles/own/own_policy.cpp \
 	-o "$out/test" $flags
 "$out/test"
+
+# The update file is made and opened by the same code as in real life.
+flags=$(pkg-config --cflags --libs Qt6Core libcrypto)
+"${CXX:-g++}" -std=c++20 -fPIC -Wall -Wextra -Werror -ITelegram/SourceFiles \
+	tests/own_update_test.cpp Telegram/SourceFiles/own/own_update.cpp \
+	-o "$out/update_test" $flags
+openssl genpkey -algorithm ed25519 -outform DER -out "$out/der"
+base64 -w0 "$out/der" > "$out/key"
+echo test > "$out/AtomicGram-setup-x64.exe"
+public=$(python3 tools/own/make_update.py "$out/key" "$out/update.signed" 9.9.9 "Тест" "$out/AtomicGram-setup-x64.exe")
+"$out/update_test" "$out/update.signed" "$public"

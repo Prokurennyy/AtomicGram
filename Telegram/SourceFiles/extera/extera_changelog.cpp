@@ -83,9 +83,12 @@ bool Apply(const QByteArray &bytes) {
 			continue;
 		}
 		auto version = object.value(u"tag_name"_q).toString();
-		if (version.startsWith('v')) {
-			version = version.mid(1);
+		// Own: releases of Android are in the same list.
+		const auto prefix = u"windows-"_q;
+		if (!version.startsWith(prefix) || version == u"windows-channel"_q) {
+			continue;
 		}
+		version = version.mid(prefix.size());
 		releases.push_back({
 			.version = version,
 			.date = QDateTime::fromString(

@@ -5,6 +5,7 @@
 #include "apiwrap.h"
 #include "extera/extera_config.h"
 #include "extera/extera_update.h"
+#include "own/own_policy.h"
 #include "extera/exd_settings_sync.h"
 #include "base/unixtime.h"
 #include "lang/lang_keys.h"
@@ -408,23 +409,25 @@ void ShowUpdateBox(
 			});
 			}
 
-			const auto beta = body->add(object_ptr<Ui::SettingsButton>(
-				body,
-				tr::lng_exd_update_beta(),
-				st::settingsButtonNoIcon));
-			beta->toggleOn(rpl::single(Extera::Bool(u"exd_update_beta"_q)));
-			beta->toggledChanges() | rpl::on_next([=](bool value) {
-				Extera::Config::Instance().setBool(
-					u"exd_update_beta"_q,
-					value);
-				crl::on_main(box, [=] { (*check)(); });
-			}, beta->lifetime());
-			body->add(
-				object_ptr<Ui::FlatLabel>(
+			if (!Own::Policy::IsLocked(u"exd_update_beta"_q)) {
+				const auto beta = body->add(object_ptr<Ui::SettingsButton>(
 					body,
-					tr::lng_exd_update_beta_about(),
-					st::exdUpdateCardText),
-				st::exdUpdateBetaAboutPadding);
+					tr::lng_exd_update_beta(),
+					st::settingsButtonNoIcon));
+				beta->toggleOn(rpl::single(Extera::Bool(u"exd_update_beta"_q)));
+				beta->toggledChanges() | rpl::on_next([=](bool value) {
+					Extera::Config::Instance().setBool(
+						u"exd_update_beta"_q,
+						value);
+					crl::on_main(box, [=] { (*check)(); });
+				}, beta->lifetime());
+				body->add(
+					object_ptr<Ui::FlatLabel>(
+						body,
+						tr::lng_exd_update_beta_about(),
+						st::exdUpdateCardText),
+					st::exdUpdateBetaAboutPadding);
+			}
 
 			auto list = std::vector<not_null<Ui::RoundButton*>>();
 			const auto add = [&](

@@ -12,9 +12,18 @@ on:
         description: 'Only check that the code compiles (no API keys, signing in will not work)'
         type: boolean
         default: false
+      from_run:
+        description: 'Take the program from this finished run and only make the installer'
+        type: string
+        default: ''
+      publish:
+        description: 'Publish: installed programs will offer to update. Raise kVersion first'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -31,6 +40,7 @@ defaults:
 jobs:
   keys:
     name: API keys
+    if: inputs.from_run == ''
     runs-on: ubuntu-latest
     steps:
       - name: Check secrets
@@ -247,3 +257,94 @@ jobs:
           name: ${{ env.APP_NAME }}-portable-x64
           path: dist
           retention-days: 14
+
+  setup:
+    name: Installer
+    needs: client
+    if: ${{ !cancelled() && (needs.client.result == 'success' || (inputs.from_run != '' && needs.client.result == 'skipped')) }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: AtomicGram-portable-x64
+          path: dist
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 3 }
+          $version = [regex]::Match((Get-Content Telegram\SourceFiles\own\own_identity.h -Raw), 'kVersion = "([0-9.]+)"').Groups[1].Value
+          $release = (Resolve-Path dist\AtomicGram).Path
+          & $iscc /Qp /DSkipSign /DMyBuildTarget=win64 "/DMyAppVersion=$version" "/DMyAppVersionFull=$version" "/DReleasePath=$release" /DMyOutputBaseFilename=AtomicGram-setup-x64 Telegram\build\setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory release | Out-Null
+          Move-Item "$release\AtomicGram-setup-x64.exe" release
+          Compress-Archive dist\AtomicGram release\AtomicGram-portable-x64.zip
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Install, start, update, uninstall
+        shell: pwsh
+        run: tools\own\ci_setup_test.ps1 (Resolve-Path release\AtomicGram-setup-x64.exe).Path
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AtomicGram-setup-x64
+          path: release
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    name: Publish the update
+    needs: setup
+    if: ${{ !cancelled() && needs.setup.result == 'success' && inputs.publish && !inputs.compile_check }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: AtomicGram-setup-x64
+          path: release
+
+      - name: Release
+        env:
+          KEY: ${{ secrets.WINDOWS_UPDATE_KEY }}
+        run: |
+          umask 077
+          ID=Telegram/SourceFiles/own/own_identity.h
+          VERSION="$(sed -n 's/.*kVersion = "\(.*\)";/\1/p' $ID)"
+          TAG="windows-$VERSION"
+          [ -n "$KEY" ] || { echo "::error::Add the secret WINDOWS_UPDATE_KEY, see docs/own/BUILD.md"; exit 1; }
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG is already published. Raise kVersion in own_identity.h"
+            exit 1
+          fi
+          awk '/^## /{n++; next} n==1' docs/own/CHANGELOG.md | sed '/./,$!d' > notes.md
+          grep -qx "## $VERSION" docs/own/CHANGELOG.md || { echo "::error::No $VERSION in docs/own/CHANGELOG.md"; exit 1; }
+          printf %s "$KEY" > key
+          PUBLIC="$(python3 tools/own/make_update.py key update.signed "$VERSION" "$(cat notes.md)" release/*)" \
+            || { echo "::error::WINDOWS_UPDATE_KEY is damaged, copy the whole line again"; exit 1; }
+          rm key
+          grep -q "\"$PUBLIC\"" $ID || { echo "::error::WINDOWS_UPDATE_KEY is not the key that the program trusts"; exit 1; }
+          gh release create "$TAG" release/* --target "$GITHUB_SHA" --prerelease \
+            --title "AtomicGram для Windows $VERSION" --notes-file notes.md
+          # The programs read this file last, when the installer is already in its place.
+          gh release view windows-channel > /dev/null 2>&1 || gh release create windows-channel --target "$GITHUB_SHA" --prerelease \
+            --title "Канал обновлений Windows" --notes "Служебный файл: по нему программа узнаёт о новой версии."
+          gh release upload windows-channel update.signed --clobber
+          tail -n +2 update.signed
