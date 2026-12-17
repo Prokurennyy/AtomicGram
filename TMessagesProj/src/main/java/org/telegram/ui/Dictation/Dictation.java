@@ -30,7 +30,7 @@ public final class Dictation {
      * (it's in most keyboards next to the language actually spoken).
      */
     public static boolean canReplaceVoice(Context context) {
-        if (context == null || !DictationAsr.isSupported()) return false;
+        if (context == null || !isEnabled()) return false;
         final java.util.ArrayList<String> langs = new java.util.ArrayList<>();
         for (String tag : DictationLanguages.keyboard(context)) {
             final String l = java.util.Locale.forLanguageTag(tag).getLanguage();
@@ -51,7 +51,7 @@ public final class Dictation {
     /** Shown whenever the server has speech models (even with auto-download off and no models downloaded yet: swiping to
      *  dictation is an explicit user action that downloads the needed model). */
     public static boolean isEnabled() {
-        return DictationAsr.isSupported();
+        return DictationAsr.isSupported() && org.telegram.ui.VoiceLive.VoiceLive.isEnabled(); // Own: one switch for both
     }
 
     public static boolean isSimulated() {

@@ -3,6 +3,8 @@
 // `adb logcat -s VoiceLive Dictation` shows the tap, the recogniser sessions and the overlay's lifecycle.
 package org.telegram.ui.VoiceLive;
 
+import app.atomicgram.core.OwnPolicy;
+
 import org.telegram.messenger.MessagesController;
 
 public final class VoiceLive {
@@ -17,7 +19,7 @@ public final class VoiceLive {
     public static final String ENABLED_KEY = "asr_live_text";
 
     public static boolean isEnabled() {
-        return MessagesController.getGlobalMainSettings().getBoolean(ENABLED_KEY, true);
+        return MessagesController.getGlobalMainSettings().getBoolean(ENABLED_KEY, OwnPolicy.LIVE_TEXT_BY_DEFAULT);
     }
 
     public static void setEnabled(boolean on) {

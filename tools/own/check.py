@@ -41,6 +41,7 @@ check(not re.search(r'(Vintage|Aqua|Premium|Turbo|Nox)Icon', manifests), 'no lau
 loader = read(SA / 'src/main/java/org/telegram/messenger/ApplicationLoaderImpl.java')
 check(re.search(r'boolean isCustomUpdate\(\) \{\s+return true;', loader) and 'TL_help_appUpdate' not in loader, 'Telegram APK is never offered as an update')
 check('OWN_UPDATE_URL=https://github.com/Prokurennyy/AtomicGram/releases/download/android-channel/update.json\n' in read('gradle.properties'), 'updates come from our releases')
+check('getBoolean(ENABLED_KEY, OwnPolicy.LIVE_TEXT_BY_DEFAULT)' in read(M / 'java/org/telegram/ui/VoiceLive/VoiceLive.java'), 'no text while a voice message is recorded')
 conflicts = [str(p.relative_to(R)) for p, t in java.items() if '\n<<<<<<< ' in t]
 check(not conflicts, 'no merge conflicts left')
 sys.exit(1 if failed else 0)
