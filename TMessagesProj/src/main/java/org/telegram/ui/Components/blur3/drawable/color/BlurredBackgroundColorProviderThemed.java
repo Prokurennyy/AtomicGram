@@ -10,6 +10,8 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
+import app.atomicgram.core.OwnGlass;
+
 public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundColorProvider {
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -100,6 +102,11 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
         if (isDark()) {
             strokeColorTop = 0x28FFFFFF;
             strokeColorBottom = 0x14FFFFFF;
+            if (OwnGlass.active()) { // Own: the same glass as in the header
+                backgroundColor = OwnGlass.panel(backgroundColor);
+                strokeColorTop = OwnGlass.edgeTop(strokeColorTop);
+                strokeColorBottom = OwnGlass.edgeBottom(strokeColorBottom);
+            }
             shadowColor = 0;
         } else {
             strokeColorTop = 0xFFFFFFFF;

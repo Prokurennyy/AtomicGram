@@ -3677,7 +3677,7 @@ public class ChatActivity extends BaseFragment implements
             public int getStrokeColorTop() {
                 final int c = super.getStrokeColorTop();
                 // [INPUT-RIM-SOFT] user 11-24: Night — the input field's top edge softer (16 % → 9 % white)
-                return c != 0 && themeDelegate != null && themeDelegate.isDark() ? 0x16FFFFFF : c;
+                return c != 0 && themeDelegate != null && themeDelegate.isDark() && !app.atomicgram.core.OwnGlass.active() ? 0x16FFFFFF : c;
             }
         };
         blurredBackgroundColorProvider.setCompactOutlineKey(Theme.key_chat_compact_inputGlassOutline);
@@ -3691,12 +3691,12 @@ public class ChatActivity extends BaseFragment implements
             // [BUTTON-RIM-OFF] user 11-24: no light rim on the bottom buttons (send etc.), Day and Night
             @Override
             public int getStrokeColorTop() {
-                return 0;
+                return app.atomicgram.core.OwnGlass.active() ? super.getStrokeColorTop() : 0; // Own: every glass has an edge
             }
 
             @Override
             public int getStrokeColorBottom() {
-                return 0;
+                return app.atomicgram.core.OwnGlass.active() ? super.getStrokeColorBottom() : 0;
             }
         }.setCompactOutlineKey(Theme.key_chat_compact_buttonGlassOutline);
         blurredBackgroundColorProviderWhite = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_windowBackgroundWhite) {

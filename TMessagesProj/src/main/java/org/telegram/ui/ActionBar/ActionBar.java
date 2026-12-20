@@ -2522,6 +2522,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         final boolean hasBackButton = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
 
+        // Own: alone in the menu the avatar is a circle without glass around it; the glass comes back with other buttons
+        final float menuGlass = !separateAvatar ? 1f : Math.max(Math.max(searchFactor, actionModeFactor), Math.max(0f, Math.min(1f, (menuWidth - dp(46)) / (float) dp(24))));
+        final int menuPill = menuWidth - Math.round(Math.max(0, Math.min(menuWidth, dp(46)) - s) * (1f - menuGlass));
+
         final String unread = unreadText(); // Own
         final int unreadWidth = unread == null ? 0 : (int) Math.max(dp(20), Math.ceil(unreadPaint.measureText(unread)) + dp(11));
 
@@ -2537,7 +2541,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     glassDrawable.draw(canvas);
                 }
             } else {
-                final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
+                final int menuWidthWithPadding = menuPill + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));
                 final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, p + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
 
                 final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
@@ -2583,9 +2587,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
-            glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuWidth) - p * 2, t, getWidth(), b);
-            glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
-            glassDrawableMenu.draw(canvas);
+            glassDrawableMenu.setBounds(getWidth() - Math.max(s, menuPill) - p * 2, t, getWidth(), b);
+            glassDrawableMenu.setAlpha((int) ((hasForcedMenuWidth ? 255 : 255 * animatorHasMenuItems.getFloatValue()) * menuGlass));
+            if (menuGlass > 0) {
+                glassDrawableMenu.draw(canvas);
+            }
         }
 
         if (blurredBackground && actionBarColor != Color.TRANSPARENT) {

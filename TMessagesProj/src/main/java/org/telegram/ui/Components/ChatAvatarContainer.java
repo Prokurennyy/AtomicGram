@@ -783,7 +783,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public void setSeparateAvatar(boolean separate) {
         separateAvatar = separate;
         if (separate) {
-            avatarSizeInDp = 38;
+            avatarSizeInDp = 41;
         }
     }
 
@@ -802,10 +802,34 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         moveTo(starBgItem, shift);
         moveTo(starFgItem, shift);
         final float center = pillLeft + pillWidth / 2f;
-        center(titleTextView, titleTextView.getExactWidth(), center);
+        center(titleTextView, titleTextView.getExactWidth(), center - blankShift());
         if (subtitleTextView != null) {
             center(subtitleTextView, subtitleTextView.getExactWidth(), center);
         }
+    }
+
+    private CharSequence blankText;
+    private float blankShift;
+
+    /** People put invisible characters into their names: what is seen has to be in the middle, not they. */
+    private float blankShift() {
+        final CharSequence text = titleTextView.getText();
+        if (text != blankText) {
+            blankText = text;
+            final String s = text == null ? "" : text.toString();
+            int start = 0, end = s.length();
+            while (start < end && isBlank(s.charAt(start))) start++;
+            while (end > start && isBlank(s.charAt(end - 1))) end--;
+            blankShift = start == end || titleTextView.getSideDrawablesSize() != 0 ? 0
+                : (titleTextView.getPaint().measureText(s, 0, start) - titleTextView.getPaint().measureText(s, end, s.length())) / 2f;
+        }
+        return blankShift;
+    }
+
+    private static boolean isBlank(char c) {
+        final int type = Character.getType(c);
+        return Character.isWhitespace(c) || Character.isSpaceChar(c) || type == Character.FORMAT || type == Character.CONTROL
+            || c == '\u2800' || c == '\u3164' || c == '\u115F' || c == '\u1160' || c == '\uFFA0';
     }
 
     private static void moveTo(View view, float shift) {

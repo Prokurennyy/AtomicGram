@@ -277,6 +277,8 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             BlurredBackgroundProvider provider = (BlurredBackgroundProvider) colorProvider;
             setStrokeWidth(provider.getStrokeWidthTop(), provider.getStrokeWidthBottom());
             setShadowParams(provider.getShadowRadius(), provider.getShadowDx(), provider.getShadowDy());
+        } else if (colorProvider instanceof BlurredBackgroundColorProviderThemed && app.atomicgram.core.OwnGlass.active()) {
+            setStrokeWidth(dpf2(0.55f), dpf2(0.55f)); // Own: the edge of the header, it is brighter and so thinner
         }
         return this;
     }
