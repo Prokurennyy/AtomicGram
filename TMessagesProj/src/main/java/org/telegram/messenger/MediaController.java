@@ -3814,6 +3814,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 @Override
                 public void onError(VideoPlayer player, Exception e) {
                     FileLog.e(e);
+                    if (tag == playerNum && messageObject.isRoundVideo()) { // Own
+                        app.atomicgram.core.OwnCircles.failed(player, messageObject, e);
+                    }
                 }
 
                 @Override
@@ -3891,6 +3894,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
             }
             if (messageObject.isRoundVideo()) {
+                app.atomicgram.core.OwnCircles.watch(videoPlayer, messageObject); // Own
                 videoPlayer.setStreamType(useFrontSpeaker ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC);
                 if (Math.abs(currentPlaybackSpeed - 1.0f) > 0.001f) {
                     videoPlayer.setPlaybackSpeed(Math.round(currentPlaybackSpeed * 10f) / 10f);
